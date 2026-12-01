@@ -7,10 +7,16 @@ import {
 	Trophy,
 	Wallet,
 } from "lucide-react"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { Head } from "@/lib/spa"
 import { PhotoGrid } from "@/components/photos/PhotoGrid"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import {
+	Dialog,
+	DialogContent,
+	DialogTitle,
+	DialogTrigger,
+} from "@/components/ui/dialog"
 import { Link } from "@/components/ui/link"
 import { Skeleton } from "@/components/ui/skeleton"
 import VerifiedBadge, { VerifiedAvatar } from "@/components/verified-badge"
@@ -69,15 +75,19 @@ export function UserProfile({ userId }: { userId: string }) {
 							<VerifiedAvatar
 								verified={profile.verified}
 								badgeClassName="size-5">
-								<Avatar className="size-20">
-									<AvatarImage
-										src={profile.avatar ?? undefined}
-										alt={profile.name}
-									/>
-									<AvatarFallback className="text-xl">
-										{getInitials(profile.name)}
-									</AvatarFallback>
-								</Avatar>
+								<AvatarPreview
+									src={profile.avatar}
+									name={profile.name}>
+									<Avatar className="size-20">
+										<AvatarImage
+											src={profile.avatar ?? undefined}
+											alt={profile.name}
+										/>
+										<AvatarFallback className="text-xl">
+											{getInitials(profile.name)}
+										</AvatarFallback>
+									</Avatar>
+								</AvatarPreview>
 							</VerifiedAvatar>
 							<div className="min-w-0 space-y-0.5">
 								<div className="flex min-w-0 items-center gap-1.5">
@@ -189,6 +199,42 @@ export function UserProfile({ userId }: { userId: string }) {
 				</div>
 			</div>
 		</>
+	)
+}
+
+/**
+ * Opens the profile photo full size when the avatar is tapped. Users
+ * without a photo only have initials, so there's nothing to enlarge.
+ */
+function AvatarPreview({
+	src,
+	name,
+	children,
+}: {
+	src: string | null
+	name: string
+	children: ReactNode
+}) {
+	if (!src) {
+		return children
+	}
+
+	return (
+		<Dialog>
+			<DialogTrigger
+				className="cursor-pointer rounded-full"
+				aria-label={`View ${name}'s profile photo`}>
+				{children}
+			</DialogTrigger>
+			<DialogContent className="border-none bg-transparent p-0 shadow-none sm:max-w-md">
+				<DialogTitle className="sr-only">{name}</DialogTitle>
+				<img
+					src={src}
+					alt={name}
+					className="aspect-square w-full rounded-full object-cover"
+				/>
+			</DialogContent>
+		</Dialog>
 	)
 }
 
