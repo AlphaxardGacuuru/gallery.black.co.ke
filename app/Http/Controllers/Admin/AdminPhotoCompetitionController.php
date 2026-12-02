@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Console\Commands\PostSeedLikes;
 use App\Console\Commands\PostSeedPhotos;
 use App\Http\Controllers\Controller;
 use App\Http\Services\KopokopoTransferService;
@@ -64,6 +65,7 @@ class AdminPhotoCompetitionController extends Controller
                 'extraPhoto' => PhotoCompetition::extraPhotoSettings(),
                 'photoSale' => Photo::saleSettings(),
                 'seedPosters' => PostSeedPhotos::posterCount(),
+                'seedLikes' => PostSeedLikes::likeSettings(),
             ],
         ]);
     }
@@ -212,6 +214,25 @@ class AdminPhotoCompetitionController extends Controller
             ->updateOrCreate(['key' => PostSeedPhotos::SETTING_POSTERS], ['value' => $data['count']]);
 
         return response()->json(['data' => ['seedPosters' => $data['count']]]);
+    }
+
+    /**
+     * Set how many seed likes real and seed photos get each competition,
+     * see PostSeedLikes::likeSettings(). Each seed user likes a photo once,
+     * so neither can be more than there are seed users.
+     */
+    public function updateSeedLikes(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'realPhoto' => ['required', 'integer', 'min:0', 'max:' . count(SeedUserSeeder::NAMES)],
+            // A seed user doesn't like their own photo.
+            'seedPhoto' => ['required', 'integer', 'min:0', 'max:' . (count(SeedUserSeeder::NAMES) - 1)],
+        ]);
+
+        Setting::query()
+            ->updateOrCreate(['key' => PostSeedLikes::SETTING_LIKES], ['value' => $data]);
+
+        return response()->json(['data' => ['seedLikes' => $data]]);
     }
 
     /**

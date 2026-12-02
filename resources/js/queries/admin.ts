@@ -369,6 +369,13 @@ export type AdminPhotoCompetitionsData = {
 	photoSale: AdminPhotoSaleSettings
 	/** How many seed users post photos each competition. */
 	seedPosters: number
+	/** Seed likes each real and seed photo gets over a competition. */
+	seedLikes: AdminSeedLikeSettings
+}
+
+export type AdminSeedLikeSettings = {
+	realPhoto: number
+	seedPhoto: number
 }
 
 export function useAdminPhotoCompetitions() {
@@ -530,6 +537,20 @@ export function useUpdateSeedPosters() {
 	return useMutation({
 		mutationFn: (count: number) =>
 			Axios.put("api/admin/photo-competitions/seed-posters", { count }),
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: ["admin", "photo-competitions"],
+			})
+		},
+	})
+}
+
+export function useUpdateSeedLikes() {
+	const queryClient = useQueryClient()
+
+	return useMutation({
+		mutationFn: (payload: AdminSeedLikeSettings) =>
+			Axios.put("api/admin/photo-competitions/seed-likes", payload),
 		onSuccess: () => {
 			queryClient.invalidateQueries({
 				queryKey: ["admin", "photo-competitions"],

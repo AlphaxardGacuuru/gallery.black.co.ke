@@ -153,6 +153,7 @@ Route::middleware(['auth:sanctum', 'admin'])
         Route::put('photo-competitions/extra-slot', [AdminPhotoCompetitionController::class, 'updateExtraSlot'])->name('photo-competitions.extra-slot');
         Route::put('photo-competitions/extra-photo', [AdminPhotoCompetitionController::class, 'updateExtraPhoto'])->name('photo-competitions.extra-photo');
         Route::put('photo-competitions/seed-posters', [AdminPhotoCompetitionController::class, 'updateSeedPosters'])->name('photo-competitions.seed-posters');
+        Route::put('photo-competitions/seed-likes', [AdminPhotoCompetitionController::class, 'updateSeedLikes'])->name('photo-competitions.seed-likes');
         Route::put('photo-competitions/schedule', [AdminPhotoCompetitionController::class, 'updateSchedule'])->name('photo-competitions.schedule');
         Route::put('photo-competitions/active', [AdminPhotoCompetitionController::class, 'updateActive'])->name('photo-competitions.update-active');
         Route::post('photo-competition-winners/{winner}/pay', [AdminPhotoCompetitionController::class, 'payWinner'])->name('photo-competition-winners.pay');

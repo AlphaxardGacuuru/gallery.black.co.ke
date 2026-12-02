@@ -75,10 +75,10 @@ class PostSeedLikesTest extends TestCase
         $this->artisan('app:post-seed-likes')->assertSuccessful();
         $this->artisan('app:post-seed-likes')->assertSuccessful();
 
-        $this->assertSame(PostSeedLikes::LIKES_PER_PHOTO, $this->seedLikes($this->realPhoto));
-        $this->assertSame(PostSeedLikes::LIKES_PER_SEED_PHOTO, $this->seedLikes($this->seedPhoto));
-        $this->assertSame(PostSeedLikes::LIKES_PER_PHOTO, $this->realPhoto->fresh()->likes_count);
-        $this->assertSame(PostSeedLikes::LIKES_PER_SEED_PHOTO, $this->seedPhoto->fresh()->likes_count);
+        $this->assertSame(PostSeedLikes::DEFAULT_LIKES_PER_PHOTO, $this->seedLikes($this->realPhoto));
+        $this->assertSame(PostSeedLikes::DEFAULT_LIKES_PER_SEED_PHOTO, $this->seedLikes($this->seedPhoto));
+        $this->assertSame(PostSeedLikes::DEFAULT_LIKES_PER_PHOTO, $this->realPhoto->fresh()->likes_count);
+        $this->assertSame(PostSeedLikes::DEFAULT_LIKES_PER_SEED_PHOTO, $this->seedPhoto->fresh()->likes_count);
         $this->assertFalse(
             $this->seedPhoto
                 ->likes()
@@ -89,12 +89,12 @@ class PostSeedLikesTest extends TestCase
 
     public function test_likes_are_spread_across_the_competition(): void
     {
-        $dueTimes = collect(range(0, PostSeedLikes::LIKES_PER_PHOTO - 1))
+        $dueTimes = collect(range(0, PostSeedLikes::DEFAULT_LIKES_PER_PHOTO - 1))
             ->map(fn(int $index) => PostSeedLikes::dueAt($this->competition, $this->realPhoto, $index));
 
         $this->assertTrue($dueTimes->every(fn($dueAt, int $index) => $dueAt->between(
-            $this->competition->starts_at->copy()->addDays($index * 4 / PostSeedLikes::LIKES_PER_PHOTO),
-            $this->competition->starts_at->copy()->addDays(($index + 1) * 4 / PostSeedLikes::LIKES_PER_PHOTO),
+            $this->competition->starts_at->copy()->addDays($index * 4 / PostSeedLikes::DEFAULT_LIKES_PER_PHOTO),
+            $this->competition->starts_at->copy()->addDays(($index + 1) * 4 / PostSeedLikes::DEFAULT_LIKES_PER_PHOTO),
         )));
 
         $this->travelTo($dueTimes[2]->copy()->addSecond());
@@ -113,7 +113,7 @@ class PostSeedLikesTest extends TestCase
         $this->travelTo($this->competition->ends_at->copy()->subSecond());
         $this->artisan('app:post-seed-likes')->assertSuccessful();
 
-        $this->assertSame(PostSeedLikes::LIKES_PER_PHOTO, $this->seedLikes($latePhoto));
+        $this->assertSame(PostSeedLikes::DEFAULT_LIKES_PER_PHOTO, $this->seedLikes($latePhoto));
     }
 
     public function test_real_owners_are_notified_but_seed_owners_are_not(): void
@@ -122,7 +122,7 @@ class PostSeedLikesTest extends TestCase
 
         $this->artisan('app:post-seed-likes')->assertSuccessful();
 
-        Notification::assertSentToTimes($this->realPhoto->user, PhotoLikedNotification::class, PostSeedLikes::LIKES_PER_PHOTO);
+        Notification::assertSentToTimes($this->realPhoto->user, PhotoLikedNotification::class, PostSeedLikes::DEFAULT_LIKES_PER_PHOTO);
         Notification::assertNotSentTo($this->seedPhoto->user, PhotoLikedNotification::class);
     }
 
@@ -134,5 +134,28 @@ class PostSeedLikesTest extends TestCase
         $this->artisan('app:post-seed-likes')->assertSuccessful();
 
         $this->assertSame(0, $this->seedLikes($this->realPhoto));
+    }
+
+    public function test_admins_set_how_many_seed_likes_photos_get(): void
+    {
+        $admin = User::factory()->create(['email' => config('admin.email')]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson('/api/admin/photo-competitions/seed-likes', ['realPhoto' => 3, 'seedPhoto' => 0])
+            ->assertOk();
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/photo-competitions')
+            ->assertJsonPath('data.seedLikes', ['realPhoto' => 3, 'seedPhoto' => 0]);
+
+        $this->travelTo($this->competition->ends_at->copy()->subSecond());
+        $this->artisan('app:post-seed-likes')->assertSuccessful();
+
+        $this->assertSame(3, $this->seedLikes($this->realPhoto));
+        $this->assertSame(0, $this->seedLikes($this->seedPhoto));
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson('/api/admin/photo-competitions/seed-likes', ['realPhoto' => 3, 'seedPhoto' => count(SeedUserSeeder::NAMES)])
+            ->assertJsonValidationErrors('seedPhoto');
     }
 }

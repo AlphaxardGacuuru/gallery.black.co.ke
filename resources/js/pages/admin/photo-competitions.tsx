@@ -11,6 +11,7 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { Head } from "@/lib/spa"
 import AdminStatCard from "@/components/admin/AdminStatCard"
 import Heading from "@/components/heading"
+import { errorMessage } from "@/components/photos/upload-errors"
 import { PhoneLink } from "@/components/phone-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -37,6 +38,7 @@ import {
 	type AdminPhotoCompetitionWinner,
 	type AdminPhotoPurchase,
 	type AdminPhotoSaleSettings,
+	type AdminSeedLikeSettings,
 	type AdminPhotoSlotPurchase,
 	type PhotoCompetitionSchedule,
 	useAdminPhotoCompetitions,
@@ -53,6 +55,7 @@ import {
 	useUpdatePhotoCompetitionSchedule,
 	useUpdatePhotoSale,
 	useUpdatePrizeTiers,
+	useUpdateSeedLikes,
 	useUpdateSeedPosters,
 } from "@/queries/admin"
 
@@ -398,6 +401,74 @@ function SeedPosterSettings({ seedPosters }: { seedPosters: number }) {
 					disabled={updateSeedPosters.isPending}
 					onClick={handleSave}>
 					{updateSeedPosters.isPending && (
+						<Loader2 className="size-3.5 animate-spin" />
+					)}
+					Save
+				</Button>
+			</div>
+		</div>
+	)
+}
+
+function SeedLikeSettings({ seedLikes }: { seedLikes: AdminSeedLikeSettings }) {
+	const updateSeedLikes = useUpdateSeedLikes()
+	const [realPhoto, setRealPhoto] = useState(String(seedLikes.realPhoto))
+	const [seedPhoto, setSeedPhoto] = useState(String(seedLikes.seedPhoto))
+
+	function handleSave() {
+		const payload = {
+			realPhoto: Number(realPhoto),
+			seedPhoto: Number(seedPhoto),
+		}
+
+		if (
+			!Object.values(payload).every(
+				(value) => Number.isInteger(value) && value >= 0
+			)
+		) {
+			toast.error("Enter a whole number of likes")
+			return
+		}
+
+		updateSeedLikes.mutate(payload, {
+			onSuccess: () => toast.success("Seed likes updated"),
+			onError: (error) =>
+				toast.error("Couldn't update the seed likes", {
+					description: errorMessage(error, "Please try again."),
+				}),
+		})
+	}
+
+	return (
+		<div className="flex flex-col gap-3 rounded-lg border p-4">
+			<Heading
+				variant="small"
+				title="Seed likes per photo"
+				description="How many likes seed users give each photo, spread over the competition. Each seed user likes a photo once. Changes apply to the running competition too, and likes already given stay."
+			/>
+			{/* Real Photo Likes Start */}
+			<Input
+				type="number"
+				min={0}
+				label="Real users' photos"
+				value={realPhoto}
+				onChange={(event) => setRealPhoto(event.target.value)}
+			/>
+			{/* Real Photo Likes End */}
+			{/* Seed Photo Likes Start */}
+			<Input
+				type="number"
+				min={0}
+				label="Seed users' photos"
+				value={seedPhoto}
+				onChange={(event) => setSeedPhoto(event.target.value)}
+			/>
+			{/* Seed Photo Likes End */}
+			<div className="mt-auto flex justify-end">
+				<Button
+					disabled={updateSeedLikes.isPending}
+					onClick={handleSave}>
+					{updateSeedLikes.isPending && (
 						<Loader2 className="size-3.5 animate-spin" />
 					)}
 					Save
@@ -762,14 +833,18 @@ function PayoutTotals({
 					variant="outline"
 					disabled={total < 1 || loadWallet.isPending}
 					onClick={handleLoadWallet}>
-					{loadWallet.isPending && <Loader2 className="size-3.5 animate-spin" />}
+					{loadWallet.isPending && (
+						<Loader2 className="size-3.5 animate-spin" />
+					)}
 					Load wallet
 				</Button>
 				<Button
 					size="sm"
 					disabled={payouts === 0 || payWinners.isPending}
 					onClick={handlePayAll}>
-					{payWinners.isPending && <Loader2 className="size-3.5 animate-spin" />}
+					{payWinners.isPending && (
+						<Loader2 className="size-3.5 animate-spin" />
+					)}
 					Pay all unpaid ({payouts})
 				</Button>
 			</div>
@@ -1231,6 +1306,7 @@ export default function AdminPhotoCompetitions() {
 							<PhotoSaleSettings photoSale={data.photoSale} />
 							<ScheduleSettings schedule={data.schedule} />
 							<SeedPosterSettings seedPosters={data.seedPosters} />
+							<SeedLikeSettings seedLikes={data.seedLikes} />
 						</div>
 
 						<Card className="overflow-hidden">
