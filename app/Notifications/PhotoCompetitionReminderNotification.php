@@ -5,6 +5,8 @@ namespace App\Notifications;
 use App\Enums\EmailNotificationCategory;
 use App\Models\Photo;
 use App\Models\PhotoCompetition;
+use App\Notifications\Concerns\ThrottlesMail;
+use App\Notifications\Contracts\HasEmailCategory;
 use App\Notifications\Messages\WebPushMessage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -17,11 +19,16 @@ use NotificationChannels\WebPush\WebPushChannel;
  * nudged to submit a photo; users who have are nudged to share their
  * referral link and pull in more likes.
  */
-class PhotoCompetitionReminderNotification extends Notification implements ShouldQueue
+class PhotoCompetitionReminderNotification extends Notification implements HasEmailCategory, ShouldQueue
 {
-	use Queueable;
+	use Queueable, ThrottlesMail;
 
 	public function __construct(protected PhotoCompetition $competition) {}
+
+	public function emailCategory(): EmailNotificationCategory
+	{
+		return EmailNotificationCategory::COMPETITION_STARTED;
+	}
 
 	/**
 	 * @return array<int, string>
@@ -30,7 +37,7 @@ class PhotoCompetitionReminderNotification extends Notification implements Shoul
 	{
 		$channels = ['database', WebPushChannel::class];
 
-		if ($notifiable->wantsEmail(EmailNotificationCategory::COMPETITION_STARTED)) {
+		if ($notifiable->wantsEmail($this->emailCategory())) {
 			array_unshift($channels, 'mail');
 		}
 
@@ -94,7 +101,7 @@ class PhotoCompetitionReminderNotification extends Notification implements Shoul
 		}
 
 		return $message->markdown('notifications::email', [
-			'unsubscribeUrl' => $notifiable->unsubscribeUrlFor(EmailNotificationCategory::COMPETITION_STARTED),
+			'unsubscribeUrl' => $notifiable->unsubscribeUrlFor($this->emailCategory()),
 		]);
 	}
 

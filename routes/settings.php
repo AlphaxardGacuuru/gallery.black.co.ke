@@ -26,6 +26,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     Route::patch('settings/notifications', [NotificationPreferencesController::class, 'update'])
         ->name('notification-preferences.update');
+    Route::post('settings/notifications/resume-email', [NotificationPreferencesController::class, 'resumeEmail'])
+        ->middleware('throttle:6,1')
+        ->name('notification-preferences.resume-email');
 });
 
 Route::middleware(['auth:sanctum', 'verified'])->group(function () {

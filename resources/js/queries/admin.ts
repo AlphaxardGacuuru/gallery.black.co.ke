@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query"
 import Axios from "@/lib/axios"
 import { index as aiUsageIndex } from "@/routes/admin/ai-usage"
+import { index as communicationsIndex } from "@/routes/admin/communications"
 import { index as userLoginsIndex } from "@/routes/admin/user-logins"
 import type { SupportTicket, SupportTicketStatus } from "@/queries/support"
 import type { UserSettings } from "@/types/auth"
@@ -1334,5 +1335,94 @@ export function useAskAnalytics() {
 			}>("api/admin/analytics/ask", {
 				messages: messages.map(({ role, content }) => ({ role, content })),
 			}).then((res) => res.data.data),
+	})
+}
+
+export type EmailStatus =
+	| "sent"
+	| "delayed"
+	| "delivered"
+	| "failed"
+	| "complained"
+
+export type EmailFailureCategory =
+	| "bad_address"
+	| "mailbox_full"
+	| "sender_blocked"
+	| "suppressed"
+	| "temporary"
+	| "other"
+
+export type AdminEmailLog = {
+	id: string
+	recipient: string
+	subject: string | null
+	/** The notification class, e.g. "PhotoLikedNotification". */
+	notificationType: string
+	/** The preference it belongs to, for emails users can switch off. */
+	category: string | null
+	status: EmailStatus
+	failureCategory: EmailFailureCategory | null
+	failureCode: string | null
+	failureMessage: string | null
+	createdAt: string
+	user: { id: string; name: string; avatar: string | null } | null
+}
+
+export type AdminEmailLogFilters = {
+	search: string
+	status: EmailStatus | "any"
+	type: string
+	failure: EmailFailureCategory | "any"
+	days: number
+}
+
+type AdminEmailLogsResponse = {
+	data: AdminEmailLog[]
+	meta: {
+		current_page: number
+		last_page: number
+		total: number
+		/** Counts for the filtered emails, by status, plus their total. */
+		totals: Record<EmailStatus | "total", number>
+		/** Failed and delayed emails by cause. */
+		failures: Record<EmailFailureCategory, number>
+		byType: {
+			type: string
+			total: number
+			delivered: number
+			failed: number
+			complained: number
+		}[]
+		types: string[]
+		/** Emails refused because of our domain (e.g. Gmail's 4.7.28) in the last day. */
+		senderBlockedLastDay: number
+		undeliverableUsers: number
+	}
+}
+
+/** Emails sent and what Mailgun reported back, newest first. */
+export function useAdminEmailLogs(
+	filters: AdminEmailLogFilters,
+	page = 1,
+	perPage = 20
+) {
+	return useQuery({
+		queryKey: ["admin", "communications", filters, page, perPage],
+		queryFn: () =>
+			Axios.get<AdminEmailLogsResponse>(
+				communicationsIndex.url({
+					query: {
+						...(filters.search ? { search: filters.search } : {}),
+						...(filters.status !== "any" ? { status: filters.status } : {}),
+						...(filters.type !== "any" ? { type: filters.type } : {}),
+						...(filters.failure !== "any" ? { failure: filters.failure } : {}),
+						days: filters.days,
+						page,
+						per_page: perPage,
+					},
+				})
+			).then((res) => res.data),
+		placeholderData: keepPreviousData,
 	})
 }

@@ -29,6 +29,10 @@ export type User = {
 	flaggedUntilPhoneVerified?: boolean
 	/** What confirming a changed phone number costs (0 when it's free). */
 	phoneVerificationFee?: number
+	/** Mailgun reported the email address as bad, so no email is sent until it changes. */
+	emailUndeliverable?: boolean
+	/** Why, e.g. "The inbox has been full for over a week." */
+	emailUndeliverableReason?: string | null
 	email_verified_at: string | null
 	/** Whether the admin portal is open to this user (User::isAdmin()). */
 	isAdmin?: boolean

@@ -4,6 +4,8 @@ namespace App\Notifications;
 
 use App\Enums\EmailNotificationCategory;
 use App\Models\User;
+use App\Notifications\Concerns\ThrottlesMail;
+use App\Notifications\Contracts\HasEmailCategory;
 use App\Notifications\Messages\WebPushMessage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -11,13 +13,18 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use NotificationChannels\WebPush\WebPushChannel;
 
-class ReferralSignupNotification extends Notification implements ShouldQueue
+class ReferralSignupNotification extends Notification implements HasEmailCategory, ShouldQueue
 {
-    use Queueable;
+    use Queueable, ThrottlesMail;
 
     public function __construct(
         protected User $newUser,
     ) {}
+
+    public function emailCategory(): EmailNotificationCategory
+    {
+        return EmailNotificationCategory::REFERRAL_SIGNED_UP;
+    }
 
     /**
      * @return array<int, string>
@@ -26,7 +33,7 @@ class ReferralSignupNotification extends Notification implements ShouldQueue
     {
         $channels = ['database', WebPushChannel::class];
 
-        if ($notifiable->wantsEmail(EmailNotificationCategory::REFERRAL_SIGNED_UP)) {
+        if ($notifiable->wantsEmail($this->emailCategory())) {
             array_unshift($channels, 'mail');
         }
 
@@ -46,7 +53,7 @@ class ReferralSignupNotification extends Notification implements ShouldQueue
             ->line($this->bodyLine())
             ->action('View your referrals', url('/settings/referrals'))
             ->markdown('notifications::email', [
-                'unsubscribeUrl' => $notifiable->unsubscribeUrlFor(EmailNotificationCategory::REFERRAL_SIGNED_UP),
+                'unsubscribeUrl' => $notifiable->unsubscribeUrlFor($this->emailCategory()),
             ]);
     }
 

@@ -4,6 +4,8 @@ namespace App\Notifications;
 
 use App\Enums\EmailNotificationCategory;
 use App\Models\PhotoPurchase;
+use App\Notifications\Concerns\ThrottlesMail;
+use App\Notifications\Contracts\HasEmailCategory;
 use App\Notifications\Messages\WebPushMessage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -11,9 +13,9 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use NotificationChannels\WebPush\WebPushChannel;
 
-class PhotoSoldNotification extends Notification implements ShouldQueue
+class PhotoSoldNotification extends Notification implements HasEmailCategory, ShouldQueue
 {
-	use Queueable;
+	use Queueable, ThrottlesMail;
 
 	/**
 	 * @param  bool  $payoutStarted  Whether the photographer's share was
@@ -24,6 +26,11 @@ class PhotoSoldNotification extends Notification implements ShouldQueue
 		protected bool $payoutStarted,
 	) {}
 
+	public function emailCategory(): EmailNotificationCategory
+	{
+		return EmailNotificationCategory::PHOTO_SOLD;
+	}
+
 	/**
 	 * @return array<int, string>
 	 */
@@ -31,7 +38,7 @@ class PhotoSoldNotification extends Notification implements ShouldQueue
 	{
 		$channels = ['database', WebPushChannel::class];
 
-		if ($notifiable->wantsEmail(EmailNotificationCategory::PHOTO_SOLD)) {
+		if ($notifiable->wantsEmail($this->emailCategory())) {
 			array_unshift($channels, 'mail');
 		}
 
@@ -70,7 +77,7 @@ class PhotoSoldNotification extends Notification implements ShouldQueue
 			->line($this->bodyLine())
 			->action('View your photo', url($this->url()))
 			->markdown('notifications::email', [
-				'unsubscribeUrl' => $notifiable->unsubscribeUrlFor(EmailNotificationCategory::PHOTO_SOLD),
+				'unsubscribeUrl' => $notifiable->unsubscribeUrlFor($this->emailCategory()),
 			]);
 	}
 

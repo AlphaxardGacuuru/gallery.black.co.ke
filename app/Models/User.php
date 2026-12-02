@@ -65,6 +65,7 @@ class User extends Authenticatable implements CanResetPassword, MustVerifyEmail
         'phone_request' => 'array',
         'is_seed' => 'boolean',
         'last_active_at' => 'datetime',
+        'email_undeliverable_at' => 'datetime',
         'updated_at' => 'datetime:d M Y',
         'created_at' => 'datetime:d M Y h:i:s',
     ];
@@ -129,6 +130,12 @@ class User extends Authenticatable implements CanResetPassword, MustVerifyEmail
             if ($user->phone && $user->isDirty('phone')) {
                 $normalized = substr_replace($user->phone, '254', 0, -9);
                 $user->hashed_phone = hash('sha256', $normalized);
+            }
+
+            // A new address gets a fresh start after the old one bounced.
+            if ($user->isDirty('email')) {
+                $user->email_undeliverable_at = null;
+                $user->email_undeliverable_reason = null;
             }
         });
     }
@@ -418,6 +425,11 @@ class User extends Authenticatable implements CanResetPassword, MustVerifyEmail
         return $this->hasMany(PhoneVerification::class);
     }
 
+    public function emailLogs(): HasMany
+    {
+        return $this->hasMany(EmailLog::class);
+    }
+
     /**
      * Photos this user saved, listed under Saved on their profile.
      */
@@ -512,6 +524,29 @@ class User extends Authenticatable implements CanResetPassword, MustVerifyEmail
     public function wantsEmail(EmailNotificationCategory $category): bool
     {
         return (bool) ($this->settings?->{$category->settingsKey()} ?? true);
+    }
+
+    /**
+     * Switch one email category off, as the unsubscribe link and a spam
+     * complaint do. It can be turned back on in notification settings.
+     */
+    public function turnOffEmail(EmailNotificationCategory $category): void
+    {
+        $this->update([
+            'settings' => [
+                ...(array) ($this->settings ?? []),
+                $category->settingsKey() => false,
+            ],
+        ]);
+    }
+
+    /**
+     * False once Mailgun told us the address can't take mail (it bounced, or
+     * the inbox stayed full), so nothing more is sent until it changes.
+     */
+    public function canReceiveEmail(): bool
+    {
+        return $this->email_undeliverable_at === null;
     }
 
     /**

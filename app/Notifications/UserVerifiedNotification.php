@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Notifications\Concerns\ThrottlesMail;
 use App\Notifications\Messages\WebPushMessage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -13,7 +14,7 @@ use NotificationChannels\WebPush\WebPushChannel;
  */
 class UserVerifiedNotification extends Notification implements ShouldQueue
 {
-	use Queueable;
+	use Queueable, ThrottlesMail;
 
 	public const URL = '/compete';
 

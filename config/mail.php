@@ -121,4 +121,18 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sending Rate
+    |--------------------------------------------------------------------------
+    |
+    | Queued notification emails are sent at most this many per minute (see
+    | App\Notifications\Concerns\ThrottlesMail), so big sends are spread
+    | out instead of tripping Gmail's rate limit for our domain.
+    |
+    */
+
+    'rate_limit_per_minute' => (int) env('MAIL_RATE_LIMIT_PER_MINUTE', 60),
+
 ];

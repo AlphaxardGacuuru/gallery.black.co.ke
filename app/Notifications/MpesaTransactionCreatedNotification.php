@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\MpesaTransaction;
+use App\Notifications\Concerns\ThrottlesMail;
 use App\Notifications\Messages\WebPushMessage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -13,7 +14,7 @@ use NotificationChannels\WebPush\WebPushChannel;
 
 class MpesaTransactionCreatedNotification extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, ThrottlesMail;
 
     protected MpesaTransaction $mpesaTransaction;
 

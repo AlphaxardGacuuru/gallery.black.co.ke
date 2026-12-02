@@ -47,6 +47,9 @@ class SupportUserContext
             '- Joined: '.$this->date($user->getRawOriginal('created_at')),
             '- M-Pesa phone number on profile: '.($user->phone ? 'yes' : 'no (needed to receive payouts)'),
             '- Verified badge: '.($user->verified ? 'yes' : 'no'),
+            '- Emails: '.($user->canReceiveEmail()
+                ? 'being sent'
+                : "stopped, because Mailgun reported their address as bad ({$user->email_undeliverable_reason})"),
             '- Account flagged: '.match (true) {
                 ! $user->isFlagged() => 'no',
                 $user->isFlaggedUntilPhone() => 'yes, at sign-up because the account looked fake or like a duplicate (adding a phone number lifts it)',

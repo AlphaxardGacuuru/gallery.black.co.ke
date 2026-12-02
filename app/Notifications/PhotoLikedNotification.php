@@ -5,6 +5,8 @@ namespace App\Notifications;
 use App\Enums\EmailNotificationCategory;
 use App\Models\Photo;
 use App\Models\User;
+use App\Notifications\Concerns\ThrottlesMail;
+use App\Notifications\Contracts\HasEmailCategory;
 use App\Notifications\Messages\WebPushMessage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -12,14 +14,19 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use NotificationChannels\WebPush\WebPushChannel;
 
-class PhotoLikedNotification extends Notification implements ShouldQueue
+class PhotoLikedNotification extends Notification implements HasEmailCategory, ShouldQueue
 {
-	use Queueable;
+	use Queueable, ThrottlesMail;
 
 	public function __construct(
 		protected Photo $photo,
 		protected User $likedBy,
 	) {}
+
+	public function emailCategory(): EmailNotificationCategory
+	{
+		return EmailNotificationCategory::PHOTO_LIKED;
+	}
 
 	/**
 	 * @return array<int, string>
@@ -28,7 +35,7 @@ class PhotoLikedNotification extends Notification implements ShouldQueue
 	{
 		$channels = ['database', WebPushChannel::class];
 
-		if ($notifiable->wantsEmail(EmailNotificationCategory::PHOTO_LIKED)) {
+		if ($notifiable->wantsEmail($this->emailCategory())) {
 			array_unshift($channels, 'mail');
 		}
 
@@ -67,7 +74,7 @@ class PhotoLikedNotification extends Notification implements ShouldQueue
 			->line($this->bodyLine())
 			->action('View your photo', url('/photos/' . $this->photo->id . '/show'))
 			->markdown('notifications::email', [
-				'unsubscribeUrl' => $notifiable->unsubscribeUrlFor(EmailNotificationCategory::PHOTO_LIKED),
+				'unsubscribeUrl' => $notifiable->unsubscribeUrlFor($this->emailCategory()),
 			]);
 	}
 

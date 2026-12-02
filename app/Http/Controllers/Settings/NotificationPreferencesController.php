@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\UpdateNotificationPreferencesRequest;
 use App\Http\Services\UserService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class NotificationPreferencesController extends Controller
 {
@@ -26,6 +27,21 @@ class NotificationPreferencesController extends Controller
         return response()->json([
             'saved' => true,
             'message' => __('Notification preferences updated.'),
+        ]);
+    }
+
+    /**
+     * Start emailing an address Mailgun reported as bad again, once the
+     * user says they've fixed it (e.g. freed up space). If it still
+     * bounces, it's marked again.
+     */
+    public function resumeEmail(Request $request): JsonResponse
+    {
+        $this->userService->resumeEmail($request->user());
+
+        return response()->json([
+            'saved' => true,
+            'message' => __('Emails will start again.'),
         ]);
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminAiUsageController;
+use App\Http\Controllers\Admin\AdminCommunicationController;
 use App\Http\Controllers\Admin\AdminAnalyticsController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminNoticeController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Auth\AdminPasswordLoginController;
 use App\Http\Controllers\FilePondController;
 use App\Http\Controllers\KopokopoRecipientController;
 use App\Http\Controllers\KopokopoTransferController;
+use App\Http\Controllers\MailgunWebhookController;
 use App\Http\Controllers\MPESATransactionController;
 use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\NotificationController;
@@ -142,6 +144,7 @@ Route::middleware(['auth:sanctum', 'admin'])
         Route::get('users/settings', [AdminUserController::class, 'settings'])->name('users.settings');
         Route::put('users/settings', [AdminUserController::class, 'updateSettings'])->name('users.settings.update');
         Route::get('user-logins', [AdminUserLoginController::class, 'index'])->name('user-logins.index');
+        Route::get('communications', [AdminCommunicationController::class, 'index'])->name('communications.index');
         Route::patch('users/{id}/verify', [UserController::class, 'update'])->name('users.verify');
         Route::get('photo-competitions', [AdminPhotoCompetitionController::class, 'index'])->name('photo-competitions.index');
         Route::get('photo-competitions/recent', [AdminPhotoCompetitionController::class, 'recent'])->name('photo-competitions.recent');
@@ -223,6 +226,9 @@ Route::post('kopokopo-transfers', [KopokopoTransferController::class, 'store']);
 
 // Kopokopo's STK push (incoming payment) callback, hit by Kopokopo itself.
 Route::post('mpesa-transactions', [MPESATransactionController::class, 'store']);
+
+// Mailgun's delivery webhooks, checked against its signing key.
+Route::post('webhooks/mailgun', [MailgunWebhookController::class, 'store'])->name('webhooks.mailgun');
 
 /*
  * Filepond Controller

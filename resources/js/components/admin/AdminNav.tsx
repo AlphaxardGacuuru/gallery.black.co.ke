@@ -8,6 +8,7 @@ import {
 	LayoutDashboard,
 	LifeBuoy,
 	LogIn,
+	Mail,
 	Megaphone,
 	Send,
 	ShieldCheck,
@@ -60,6 +61,7 @@ const ADMIN_ITEMS: AdminItem[] = [
 	{ title: "Payouts", href: "/admin/kopokopo-transfers", icon: Send },
 	{ title: "Referrals", href: "/admin/referrals", icon: UserPlus },
 	{ title: "Notices", href: "/admin/notices", icon: Megaphone },
+	{ title: "Communications", href: "/admin/communications", icon: Mail },
 	{ title: "Support", href: "/admin/support", icon: LifeBuoy },
 	{
 		title: "AI usage",

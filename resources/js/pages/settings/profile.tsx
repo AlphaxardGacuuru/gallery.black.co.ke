@@ -14,6 +14,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
+import { EmailUndeliverableAlert } from "@/components/email-undeliverable-alert"
 import { VerifyPhoneAlert } from "@/components/verify-phone-alert"
 import { useInitials } from "@/hooks/use-initials"
 import Axios from "@/lib/axios"
@@ -117,6 +118,8 @@ export default function Profile({
 				)}
 
 				{auth?.flaggedUntilPhoneVerified && <VerifyPhoneAlert />}
+
+				{auth?.emailUndeliverable && <EmailUndeliverableAlert />}
 
 				{auth?.flaggedAt &&
 					!auth.flaggedUntilPhone &&

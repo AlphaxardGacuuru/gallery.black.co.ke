@@ -315,9 +315,15 @@ class UserService extends Service
 	 */
 	public function unsubscribe(User $user, EmailNotificationCategory $category): void
 	{
-		$settings = (array) ($user->settings ?? []);
-		$settings[$category->settingsKey()] = false;
-		$user->update(['settings' => $settings]);
+		$user->turnOffEmail($category);
+	}
+
+	public function resumeEmail(User $user): void
+	{
+		$user->forceFill([
+			'email_undeliverable_at' => null,
+			'email_undeliverable_reason' => null,
+		])->save();
 	}
 
 	/**

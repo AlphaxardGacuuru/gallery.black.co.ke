@@ -54,6 +54,16 @@ class UserResource extends JsonResource
                 (bool) $request->user()?->is($this->resource),
                 fn () => User::phoneVerificationFee()
             ),
+            // Set when Mailgun reported the address as bad, so the user is
+            // asked to change it.
+            "emailUndeliverable" => $this->when(
+                (bool) $request->user()?->is($this->resource),
+                fn () => ! $this->canReceiveEmail()
+            ),
+            "emailUndeliverableReason" => $this->when(
+                (bool) $request->user()?->is($this->resource),
+                fn () => $this->email_undeliverable_reason
+            ),
             "phoneRequestsCount" => $this->when(
                 (bool) $request->user()?->isAdmin(),
                 (int) $this->phone_requests_count

@@ -4,6 +4,8 @@ namespace App\Notifications;
 
 use App\Enums\EmailNotificationCategory;
 use App\Models\PhotoCompetition;
+use App\Notifications\Concerns\ThrottlesMail;
+use App\Notifications\Contracts\HasEmailCategory;
 use App\Notifications\Messages\WebPushMessage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -11,11 +13,16 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use NotificationChannels\WebPush\WebPushChannel;
 
-class PhotoCompetitionEndedNotification extends Notification implements ShouldQueue
+class PhotoCompetitionEndedNotification extends Notification implements HasEmailCategory, ShouldQueue
 {
-	use Queueable;
+	use Queueable, ThrottlesMail;
 
 	public function __construct(protected PhotoCompetition $competition) {}
+
+	public function emailCategory(): EmailNotificationCategory
+	{
+		return EmailNotificationCategory::COMPETITION_STARTED;
+	}
 
 	/**
 	 * @return array<int, string>
@@ -24,7 +31,7 @@ class PhotoCompetitionEndedNotification extends Notification implements ShouldQu
 	{
 		$channels = ['database', WebPushChannel::class];
 
-		if ($notifiable->wantsEmail(EmailNotificationCategory::COMPETITION_STARTED)) {
+		if ($notifiable->wantsEmail($this->emailCategory())) {
 			array_unshift($channels, 'mail');
 		}
 
@@ -40,7 +47,7 @@ class PhotoCompetitionEndedNotification extends Notification implements ShouldQu
 			->action('See the results', url('/discover'))
 			->line('Thanks for entering — a new challenge opens soon!')
 			->markdown('notifications::email', [
-				'unsubscribeUrl' => $notifiable->unsubscribeUrlFor(EmailNotificationCategory::COMPETITION_STARTED),
+				'unsubscribeUrl' => $notifiable->unsubscribeUrlFor($this->emailCategory()),
 			]);
 	}
 
