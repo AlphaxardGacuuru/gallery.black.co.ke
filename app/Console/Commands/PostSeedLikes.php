@@ -136,8 +136,8 @@ class PostSeedLikes extends Command
 
     /**
      * When the photo's like at this index is due. The time from when the
-     * photo was posted (or the competition started, if later) until the
-     * competition ends is split into one equal slot per like, and each like
+     * photo was posted (or the competition started, if later) until
+     * likesDeadline() is split into one equal slot per like, and each like
      * lands at a point in its slot that varies per photo, so likes trickle
      * in over the days instead of arriving in a burst.
      */
@@ -145,12 +145,29 @@ class PostSeedLikes extends Command
     {
         $target ??= static::targetFor($photo);
         $start = $photo->created_at->max($competition->starts_at);
-        $window = max(0, $start->diffInSeconds($competition->ends_at));
+        $window = max(0, $start->diffInSeconds(static::likesDeadline($competition, $start)));
         $slot = $window / max(1, $target);
         $offset = (crc32("{$photo->id}:{$index}") % 1000) / 1000;
 
         return $start
             ->copy()
             ->addSeconds((int) floor($slot * ($index + $offset)));
+    }
+
+    /**
+     * Seed likes are all in a day before the competition ends (Thursday for
+     * a Friday end), so the last day is decided by real likes. A photo
+     * posted on that last day has no time left before it, so its likes are
+     * spread over what's left of the competition instead.
+     */
+    public static function likesDeadline(PhotoCompetition $competition, CarbonInterface $start): CarbonInterface
+    {
+        $deadline = $competition->ends_at
+            ->copy()
+            ->subDay();
+
+        return $deadline->greaterThan($start)
+            ? $deadline
+            : $competition->ends_at;
     }
 }

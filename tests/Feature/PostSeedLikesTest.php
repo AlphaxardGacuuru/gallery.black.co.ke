@@ -68,9 +68,9 @@ class PostSeedLikesTest extends TestCase
         $this->assertSame(0, $this->seedLikes($this->realPhoto));
     }
 
-    public function test_photos_get_their_full_seed_likes_by_the_end_of_the_competition(): void
+    public function test_photos_get_their_full_seed_likes_a_day_before_the_competition_ends(): void
     {
-        $this->travelTo($this->competition->ends_at->copy()->subSecond());
+        $this->travelTo($this->competition->ends_at->copy()->subDay());
 
         $this->artisan('app:post-seed-likes')->assertSuccessful();
         $this->artisan('app:post-seed-likes')->assertSuccessful();
@@ -93,8 +93,9 @@ class PostSeedLikesTest extends TestCase
             ->map(fn(int $index) => PostSeedLikes::dueAt($this->competition, $this->realPhoto, $index));
 
         $this->assertTrue($dueTimes->every(fn($dueAt, int $index) => $dueAt->between(
-            $this->competition->starts_at->copy()->addDays($index * 4 / PostSeedLikes::DEFAULT_LIKES_PER_PHOTO),
-            $this->competition->starts_at->copy()->addDays(($index + 1) * 4 / PostSeedLikes::DEFAULT_LIKES_PER_PHOTO),
+            // The 4-day competition's likes are all in by the end of day 3.
+            $this->competition->starts_at->copy()->addDays($index * 3 / PostSeedLikes::DEFAULT_LIKES_PER_PHOTO),
+            $this->competition->starts_at->copy()->addDays(($index + 1) * 3 / PostSeedLikes::DEFAULT_LIKES_PER_PHOTO),
         )));
 
         $this->travelTo($dueTimes[2]->copy()->addSecond());

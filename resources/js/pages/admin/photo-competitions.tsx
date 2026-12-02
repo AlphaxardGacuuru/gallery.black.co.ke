@@ -444,7 +444,7 @@ function SeedLikeSettings({ seedLikes }: { seedLikes: AdminSeedLikeSettings }) {
 			<Heading
 				variant="small"
 				title="Seed likes per photo"
-				description="How many likes seed users give each photo, spread over the competition. Each seed user likes a photo once. Changes apply to the running competition too, and likes already given stay."
+				description="How many likes seed users give each photo, spread out so they're all in a day before the competition ends. Each seed user likes a photo once. Changes apply to the running competition too, and likes already given stay."
 			/>
 			{/* Real Photo Likes Start */}
 			<Input
