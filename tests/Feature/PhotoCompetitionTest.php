@@ -6,6 +6,7 @@ use App\Events\PhotoCompetitionStarted;
 use App\Models\Photo;
 use App\Models\PhotoCompetition;
 use App\Models\PhotoCompetitionWinner;
+use App\Models\PhotoPurchase;
 use App\Models\PhotoSlotPurchase;
 use App\Models\Setting;
 use App\Models\User;
@@ -588,5 +589,43 @@ class PhotoCompetitionTest extends TestCase
             ->assertJsonPath('data.2.placements.1', 2)
             ->assertJsonPath('data.5.placements.0', 0)
             ->assertJsonMissingPath('data.0.email');
+    }
+
+    public function test_spend_leaderboard_ranks_paying_users_by_total_spent_without_showing_amounts(): void
+    {
+        $viewer = User::factory()->create();
+        $bigSpender = User::factory()->create();
+        $smallSpender = User::factory()->create();
+        $unpaid = User::factory()->create();
+
+        PhotoSlotPurchase::factory()
+            ->paid()
+            ->create(['user_id' => $bigSpender->id, 'amount' => 100]);
+        PhotoPurchase::factory()
+            ->paid()
+            ->create(['buyer_id' => $bigSpender->id, 'amount' => 200]);
+        PhotoSlotPurchase::factory()
+            ->paid()
+            ->extraPhoto()
+            ->create(['user_id' => $smallSpender->id, 'amount' => 250]);
+        PhotoSlotPurchase::factory()
+            ->create(['user_id' => $unpaid->id, 'amount' => 1000]);
+        PhotoPurchase::factory()
+            ->create(['buyer_id' => $unpaid->id, 'amount' => 1000]);
+
+        $this->actingAs($viewer)
+            ->getJson('/api/leaderboard?by=spend')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.userId', $bigSpender->id)
+            ->assertJsonPath('data.0.rank', 1)
+            ->assertJsonPath('data.0.placements', null)
+            ->assertJsonPath('data.1.userId', $smallSpender->id)
+            ->assertJsonMissingPath('data.0.total_spent')
+            ->assertJsonMissingPath('data.0.totalSpent');
+
+        $this->actingAs($viewer)
+            ->getJson('/api/leaderboard?by=likes')
+            ->assertJsonValidationErrors('by');
     }
 }

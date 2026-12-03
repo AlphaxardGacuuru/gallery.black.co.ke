@@ -317,21 +317,27 @@ export type LeaderboardEntry = {
 	userAvatar: string | null
 	userVerified: boolean
 	photosCount: number
-	/** How many times the user finished at each position, index 0 = 1st place. */
-	placements: number[]
+	/**
+	 * How many times the user finished at each position, index 0 = 1st place.
+	 * Null on the spend leaderboard, which doesn't count placements.
+	 */
+	placements: number[] | null
 }
+
+/** What the leaderboard ranks by: challenge placements or money spent. */
+export type LeaderboardRanking = "placements" | "spend"
 
 type LeaderboardPage = {
 	data: LeaderboardEntry[]
 	meta: { current_page: number; last_page: number }
 }
 
-export function useLeaderboard() {
+export function useLeaderboard(by: LeaderboardRanking = "placements") {
 	return useInfiniteQuery({
-		queryKey: ["leaderboard"],
+		queryKey: ["leaderboard", by],
 		queryFn: ({ pageParam }) =>
 			Axios.get<LeaderboardPage>(PhotoCompetitionController.leaderboard.url(), {
-				params: { page: pageParam },
+				params: { page: pageParam, by },
 			}).then((res) => res.data),
 		initialPageParam: 1,
 		getNextPageParam: (lastPage) =>

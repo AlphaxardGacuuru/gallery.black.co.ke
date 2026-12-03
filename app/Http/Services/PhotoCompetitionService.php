@@ -8,8 +8,10 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use App\Models\Photo;
 use App\Models\PhotoCompetition;
 use App\Models\PhotoCompetitionWinner;
+use App\Models\PhotoPurchase;
 use App\Models\PhotoSlotPurchase;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 class PhotoCompetitionService extends Service
 {
@@ -207,6 +209,38 @@ class PhotoCompetitionService extends Service
 	public function leaderboard(): LengthAwarePaginator
 	{
 		return $this->leaderboardQuery()
+			->paginate(50);
+	}
+
+	/**
+	 * Everyone who has paid for something, most spent first: extra entries,
+	 * extra photos and photos bought. Phone change fees are left out, since
+	 * paying one shows the account was flagged. Only the order is shown, never
+	 * the amounts.
+	 */
+	public function spendLeaderboard(): LengthAwarePaginator
+	{
+		$payments = PhotoSlotPurchase::query()
+			->select('user_id', 'amount')
+			->where('status', PhotoSlotPurchase::STATUS_PAID)
+			->unionAll(
+				PhotoPurchase::query()
+					->select('buyer_id as user_id', 'amount')
+					->paid()
+			);
+
+		$totals = DB::query()
+			->fromSub($payments, 'payments')
+			->select('user_id')
+			->selectRaw('SUM(amount) AS total_spent')
+			->groupBy('user_id');
+
+		return User::query()
+			->joinSub($totals, 'spend_totals', 'spend_totals.user_id', '=', 'users.id')
+			->select('users.*')
+			->withCount('photos')
+			->orderByDesc('spend_totals.total_spent')
+			->orderBy('users.id')
 			->paginate(50);
 	}
 

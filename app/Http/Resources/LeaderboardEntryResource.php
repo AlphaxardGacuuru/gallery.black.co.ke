@@ -23,11 +23,14 @@ class LeaderboardEntryResource extends JsonResource
 	public function toArray(Request $request): array
 	{
 		// How many times the user finished at each position, index 0 = 1st
-		// place (the same convention as PhotoCompetition::prizeTiers()).
-		$placements = array_map(
-			fn(int $position) => (int) $this->{"position_{$position}_count"},
-			range(1, PhotoCompetitionService::LEADERBOARD_POSITIONS)
-		);
+		// place (the same convention as PhotoCompetition::prizeTiers()). The
+		// spend leaderboard doesn't count placements, so it has none.
+		$placements = array_key_exists('position_1_count', $this->resource->getAttributes())
+			? array_map(
+				fn(int $position) => (int) $this->{"position_{$position}_count"},
+				range(1, PhotoCompetitionService::LEADERBOARD_POSITIONS)
+			)
+			: null;
 
 		return [
 			'rank' => $this->rank,

@@ -72,11 +72,19 @@ class PhotoCompetitionController extends Controller
     }
 
     /**
-     * Users who have posted, ranked by how often they placed 1st, then 2nd, etc.
+     * Users who have posted, ranked by how often they placed 1st, then 2nd,
+     * etc. With ?by=spend, users who have paid for something, ranked by how
+     * much.
      */
-    public function leaderboard(): JsonResponse
+    public function leaderboard(Request $request): JsonResponse
     {
-        $users = $this->photoCompetitionService->leaderboard();
+        $by = $request->validate([
+            'by' => ['nullable', 'in:placements,spend'],
+        ])['by'] ?? 'placements';
+
+        $users = $by === 'spend'
+            ? $this->photoCompetitionService->spendLeaderboard()
+            : $this->photoCompetitionService->leaderboard();
 
         return response()->json([
             'data' => $users->getCollection()->values()->map(
