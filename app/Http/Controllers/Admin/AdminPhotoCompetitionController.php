@@ -65,6 +65,7 @@ class AdminPhotoCompetitionController extends Controller
                 'extraPhoto' => PhotoCompetition::extraPhotoSettings(),
                 'photoSale' => Photo::saleSettings(),
                 'seedPosters' => PostSeedPhotos::posterCount(),
+                'seedPhotosPerPoster' => PostSeedPhotos::photosPerPoster(),
                 'seedLikes' => PostSeedLikes::likeSettings(),
             ],
         ]);
@@ -202,18 +203,26 @@ class AdminPhotoCompetitionController extends Controller
 
     /**
      * Set how many seed users post photos each competition, see
-     * PostSeedPhotos::posters().
+     * PostSeedPhotos::posters(), and how many photos each of them posts.
      */
     public function updateSeedPosters(Request $request): JsonResponse
     {
         $data = $request->validate([
             'count' => ['required', 'integer', 'min:0', 'max:' . count(SeedUserSeeder::NAMES)],
+            'photosPerPoster' => ['required', 'integer', 'min:0', 'max:' . PostSeedPhotos::MAX_PHOTOS_PER_POSTER],
         ]);
 
         Setting::query()
             ->updateOrCreate(['key' => PostSeedPhotos::SETTING_POSTERS], ['value' => $data['count']]);
+        Setting::query()
+            ->updateOrCreate(['key' => PostSeedPhotos::SETTING_PHOTOS_PER_POSTER], ['value' => $data['photosPerPoster']]);
 
-        return response()->json(['data' => ['seedPosters' => $data['count']]]);
+        return response()->json([
+            'data' => [
+                'seedPosters' => $data['count'],
+                'seedPhotosPerPoster' => $data['photosPerPoster'],
+            ],
+        ]);
     }
 
     /**

@@ -9,6 +9,7 @@ type Props = {
 	/** Shown before the number, e.g. "KES". */
 	prefix?: string
 	tone?: "default" | "success" | "danger" | "warning"
+	className?: string
 }
 
 const toneClasses: Record<NonNullable<Props["tone"]>, string> = {
@@ -24,9 +25,10 @@ export default function AdminStatCard({
 	icon: Icon,
 	prefix,
 	tone = "default",
+	className,
 }: Props) {
 	return (
-		<Card>
+		<Card className={className}>
 			<CardContent className="flex justify-between items-center gap-4">
 				<div className="min-w-0">
 					<p className="text-2xl font-semibold tracking-tight">

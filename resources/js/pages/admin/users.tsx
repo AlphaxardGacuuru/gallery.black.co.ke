@@ -767,7 +767,7 @@ function ScreenNewSignupsToggle() {
 	}
 
 	return (
-		<div className="flex items-center justify-between gap-4 rounded-xl border bg-card p-4 shadow-xs">
+		<div className="flex h-full items-center justify-between gap-4 rounded-xl border bg-card p-4 shadow-xs">
 			<div>
 				<p className="text-sm font-medium">Screen new sign-ups</p>
 				<p className="mt-1 text-sm text-muted-foreground">
@@ -825,25 +825,27 @@ function PhoneVerificationFeeForm({ fee }: { fee: number }) {
 	return (
 		<form
 			onSubmit={handleSubmit}
-			className="flex items-end gap-2 rounded-xl border bg-card p-4 shadow-xs">
-			<div className="min-w-0 flex-1">
-				{/* Phone Verification Fee Start */}
-				<Input
-					label="Phone change fee (KES)"
-					type="number"
-					min={0}
-					max={1000}
-					value={value}
-					onChange={(event) => setValue(event.target.value)}
-				/>
-				{/* Phone Verification Fee End */}
+			className="flex h-full flex-col justify-center rounded-xl border bg-card p-4 shadow-xs">
+			<div className="flex items-end gap-2">
+				<div className="min-w-0 flex-1">
+					{/* Phone Verification Fee Start */}
+					<Input
+						label="Phone change fee (KES)"
+						type="number"
+						min={0}
+						max={1000}
+						value={value}
+						onChange={(event) => setValue(event.target.value)}
+					/>
+					{/* Phone Verification Fee End */}
+				</div>
+				<Button
+					type="submit"
+					disabled={!valid || parsed === fee || updateFee.isPending}>
+					{updateFee.isPending && <Loader2 className="size-4 animate-spin" />}
+					Save
+				</Button>
 			</div>
-			<Button
-				type="submit"
-				disabled={!valid || parsed === fee || updateFee.isPending}>
-				{updateFee.isPending && <Loader2 className="size-4 animate-spin" />}
-				Save
-			</Button>
 		</form>
 	)
 }
@@ -1022,6 +1024,7 @@ export default function AdminUsers() {
 							label={hasActiveFilters ? "Matching users" : "Total users"}
 							value={totalUsers}
 							icon={Users}
+							className="h-full justify-center"
 						/>
 					) : (
 						<Skeleton className="h-20" />

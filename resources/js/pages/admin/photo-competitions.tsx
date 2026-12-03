@@ -361,21 +361,40 @@ function ExtraPhotoSettings({
 	)
 }
 
-function SeedPosterSettings({ seedPosters }: { seedPosters: number }) {
+function SeedPosterSettings({
+	seedPosters,
+	seedPhotosPerPoster,
+}: {
+	seedPosters: number
+	seedPhotosPerPoster: number
+}) {
 	const updateSeedPosters = useUpdateSeedPosters()
 	const [count, setCount] = useState(String(seedPosters))
+	const [photosPerPoster, setPhotosPerPoster] = useState(
+		String(seedPhotosPerPoster)
+	)
 
 	function handleSave() {
-		const parsedCount = Number(count)
+		const payload = {
+			count: Number(count),
+			photosPerPoster: Number(photosPerPoster),
+		}
 
-		if (!Number.isInteger(parsedCount) || parsedCount < 0) {
-			toast.error("Enter a whole number of seed users")
+		if (
+			!Object.values(payload).every(
+				(value) => Number.isInteger(value) && value >= 0
+			)
+		) {
+			toast.error("Enter whole numbers for seed users and photos")
 			return
 		}
 
-		updateSeedPosters.mutate(parsedCount, {
+		updateSeedPosters.mutate(payload, {
 			onSuccess: () => toast.success("Seed users updated"),
-			onError: () => toast.error("Couldn't update the seed users"),
+			onError: (error) =>
+				toast.error("Couldn't update the seed users", {
+					description: errorMessage(error, "Please try again."),
+				}),
 		})
 	}
 
@@ -384,7 +403,7 @@ function SeedPosterSettings({ seedPosters }: { seedPosters: number }) {
 			<Heading
 				variant="small"
 				title="Seed users per competition"
-				description="How many seed users post 3 photos each competition. The same users always post, from the top of the seed list. Set 0 to stop seed photos."
+				description="How many seed users post each competition, and how many photos each of them posts, one a day from the first day. The same users always post, from the top of the seed list. Set either to 0 to stop seed photos."
 			/>
 			{/* Seed Users Start */}
 			<Input
@@ -396,6 +415,16 @@ function SeedPosterSettings({ seedPosters }: { seedPosters: number }) {
 				onChange={(event) => setCount(event.target.value)}
 			/>
 			{/* Seed Users End */}
+			{/* Photos Per Seed User Start */}
+			<Input
+				type="number"
+				min={0}
+				max={7}
+				label="Photos per seed user"
+				value={photosPerPoster}
+				onChange={(event) => setPhotosPerPoster(event.target.value)}
+			/>
+			{/* Photos Per Seed User End */}
 			<div className="mt-auto flex justify-end">
 				<Button
 					disabled={updateSeedPosters.isPending}
@@ -1305,7 +1334,10 @@ export default function AdminPhotoCompetitions() {
 							<ExtraPhotoSettings extraPhoto={data.extraPhoto} />
 							<PhotoSaleSettings photoSale={data.photoSale} />
 							<ScheduleSettings schedule={data.schedule} />
-							<SeedPosterSettings seedPosters={data.seedPosters} />
+							<SeedPosterSettings
+								seedPosters={data.seedPosters}
+								seedPhotosPerPoster={data.seedPhotosPerPoster}
+							/>
 							<SeedLikeSettings seedLikes={data.seedLikes} />
 						</div>
 

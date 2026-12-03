@@ -169,7 +169,7 @@ class PostSeedPhotosTest extends TestCase
         $this->assertSame('fresh-2', PhotoImage::where('photo_id', $photo->id)->sole()->unsplash_id);
     }
 
-    public function test_each_poster_posts_one_photo_a_day_for_three_days(): void
+    public function test_each_poster_posts_one_photo_a_day_until_they_have_posted_enough(): void
     {
         $this->fakeUnsplash();
         $competition = $this->competition([
@@ -189,11 +189,11 @@ class PostSeedPhotosTest extends TestCase
 
         $posters = PostSeedPhotos::posters();
         $this->assertCount(PostSeedPhotos::posterCount(), $posters);
-        $this->assertSame(PostSeedPhotos::posterCount() * PostSeedPhotos::PHOTOS_PER_COMPETITION, Photo::count());
+        $this->assertSame(PostSeedPhotos::posterCount() * PostSeedPhotos::DEFAULT_PHOTOS_PER_POSTER, Photo::count());
         $this->assertSame(Photo::count(), Photo::distinct()->count('unsplash_id'));
 
         $posters->each(fn(User $poster) => $this->assertSame(
-            PostSeedPhotos::PHOTOS_PER_COMPETITION,
+            PostSeedPhotos::DEFAULT_PHOTOS_PER_POSTER,
             Photo::query()
                 ->where('user_id', $poster->id)
                 ->get()
@@ -233,7 +233,7 @@ class PostSeedPhotosTest extends TestCase
     {
         $admin = User::factory()->create(['email' => config('admin.email')]);
         $setPosters = fn(int $count) => $this->actingAs($admin, 'sanctum')
-            ->putJson('/api/admin/photo-competitions/seed-posters', ['count' => $count])
+            ->putJson('/api/admin/photo-competitions/seed-posters', ['count' => $count, 'photosPerPoster' => 3])
             ->assertOk();
 
         $this->assertSame(PostSeedPhotos::DEFAULT_POSTERS, PostSeedPhotos::posterCount());
@@ -257,8 +257,58 @@ class PostSeedPhotosTest extends TestCase
             ->getJson('/api/admin/photo-competitions')
             ->assertJsonPath('data.seedPosters', 1);
         $this->actingAs($admin, 'sanctum')
-            ->putJson('/api/admin/photo-competitions/seed-posters', ['count' => 101])
+            ->putJson('/api/admin/photo-competitions/seed-posters', ['count' => 101, 'photosPerPoster' => 3])
             ->assertJsonValidationErrors('count');
+    }
+
+    public function test_admins_set_how_many_photos_each_poster_posts(): void
+    {
+        $this->fakeUnsplash();
+        $admin = User::factory()->create(['email' => config('admin.email')]);
+        $competition = $this->competition([
+            'starts_at' => now()->startOfDay(),
+            'ends_at' => now()->startOfDay()->addDays(7),
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson('/api/admin/photo-competitions/seed-posters', ['count' => 1, 'photosPerPoster' => 5])
+            ->assertOk()
+            ->assertJsonPath('data.seedPhotosPerPoster', 5);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/photo-competitions')
+            ->assertJsonPath('data.seedPhotosPerPoster', 5);
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson('/api/admin/photo-competitions/seed-posters', ['count' => 1, 'photosPerPoster' => PostSeedPhotos::MAX_PHOTOS_PER_POSTER + 1])
+            ->assertJsonValidationErrors('photosPerPoster');
+
+        $this->travelTo($competition->starts_at);
+
+        while (now()->lessThan($competition->ends_at)) {
+            $this->artisan('app:post-seed-photos');
+            $this->travel(10)->minutes();
+        }
+
+        $this->assertSame(5, Photo::count());
+        $this->assertSame(5, Photo::query()
+            ->get()
+            ->map(fn(Photo $photo) => $photo->created_at->toDateString())
+            ->unique()
+            ->count());
+    }
+
+    public function test_no_photos_are_posted_with_zero_photos_per_poster(): void
+    {
+        $this->fakeUnsplash();
+        Setting::query()
+            ->updateOrCreate(['key' => PostSeedPhotos::SETTING_PHOTOS_PER_POSTER], ['value' => 0]);
+        $competition = $this->competition();
+        $this->travelTo($competition->ends_at->copy()->subMinute());
+
+        $this->artisan('app:post-seed-photos')->assertSuccessful();
+
+        $this->assertSame(0, Photo::count());
     }
 
     public function test_no_photos_are_posted_with_zero_posters(): void

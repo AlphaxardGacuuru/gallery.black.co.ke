@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 #[Signature('app:post-seed-photos')]
-#[Description('Posts the next Unsplash photo from each of this competition\'s seed posters, one a day each for its first three days.')]
+#[Description('Posts the next Unsplash photo from each of this competition\'s seed posters, one a day each from its first day.')]
 class PostSeedPhotos extends Command
 {
     /** Setting holding how many seed users post, see posterCount(). */
@@ -26,8 +26,14 @@ class PostSeedPhotos extends Command
     /** Posters until an admin sets a number. */
     public const DEFAULT_POSTERS = 2;
 
-    /** Photos each poster posts per competition. */
-    public const PHOTOS_PER_COMPETITION = 3;
+    /** Setting holding how many photos each poster posts, see photosPerPoster(). */
+    public const SETTING_PHOTOS_PER_POSTER = 'seed_photos_per_poster';
+
+    /** Photos each poster posts per competition until an admin sets a number. */
+    public const DEFAULT_PHOTOS_PER_POSTER = 3;
+
+    /** Posters post one photo a day, so a weekly competition fits at most 7. */
+    public const MAX_PHOTOS_PER_POSTER = 7;
 
     /** Each seed post is a carousel: a cover plus extra images. */
     public const IMAGES_PER_POST = 2;
@@ -41,8 +47,8 @@ class PostSeedPhotos extends Command
     {
         $competition = PhotoCompetition::active()->first();
 
-        // An admin can set the poster count to 0 to stop seed photos.
-        if (! $competition || static::posterCount() === 0) {
+        // An admin can set either number to 0 to stop seed photos.
+        if (! $competition || static::posterCount() === 0 || static::photosPerPoster() === 0) {
             return self::SUCCESS;
         }
 
@@ -69,6 +75,17 @@ class PostSeedPhotos extends Command
         return (int) (Setting::query()
             ->where('key', self::SETTING_POSTERS)
             ->value('value') ?? self::DEFAULT_POSTERS);
+    }
+
+    /**
+     * How many photos each seed poster posts per competition, one a day,
+     * set by an admin on the Photo Competitions page.
+     */
+    public static function photosPerPoster(): int
+    {
+        return (int) (Setting::query()
+            ->where('key', self::SETTING_PHOTOS_PER_POSTER)
+            ->value('value') ?? self::DEFAULT_PHOTOS_PER_POSTER);
     }
 
     /**
@@ -104,7 +121,7 @@ class PostSeedPhotos extends Command
             ->where('user_id', $user->id)
             ->count();
 
-        if ($posted >= self::PHOTOS_PER_COMPETITION) {
+        if ($posted >= static::photosPerPoster()) {
             return false;
         }
 
@@ -155,10 +172,11 @@ class PostSeedPhotos extends Command
     }
 
     /**
-     * When the photo at this index (0, 1, 2) is due for the poster at this
-     * position: that many days after the competition starts, plus a 1 to
-     * 12 hour offset that varies per competition, photo and poster, so
-     * posts don't land at the same minute every week or all at once.
+     * When the photo at this index (0, 1, 2...) is due for the poster at
+     * this position: that many days after the competition starts, plus a 1
+     * to 12 hour offset that varies per competition, photo and poster, so
+     * posts don't land at the same minute every week or all at once. A
+     * photo that would fall after the competition ends isn't posted.
      */
     public static function dueAt(PhotoCompetition $competition, int $index, int $position = 0): CarbonInterface
     {
