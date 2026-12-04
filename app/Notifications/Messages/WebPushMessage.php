@@ -59,6 +59,21 @@ class WebPushMessage extends BaseWebPushMessage
     }
 
     /**
+     * Pushes go out as high urgency unless a notification says otherwise,
+     * so an idle phone shows them straight away instead of holding them
+     * until it next wakes up.
+     *
+     * @return array<string, mixed>
+     */
+    public function getOptions(): array
+    {
+        return [
+            'urgency' => 'high',
+            ...parent::getOptions(),
+        ];
+    }
+
+    /**
      * The links go in the notification's data, next to its url, where the
      * service worker reads them when a button is clicked.
      *

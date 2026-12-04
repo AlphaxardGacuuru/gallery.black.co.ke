@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import axios from "@/lib/axios"
+import { forgetPushSubscription } from "@/hooks/use-push-notifications"
 import toast from "@/lib/toast"
 import { clearAuth } from "@/middleware/auth"
 import { logout as logoutRoute } from "@/routes"
@@ -18,11 +19,16 @@ export function useLogout() {
 
 		const route = logoutRoute()
 
-		axios
-			.request({
-				url: route.url,
-				method: route.method,
-			})
+		// Stop this account's notifications on this device first, while the
+		// token still works. A failure here mustn't block the logout.
+		forgetPushSubscription()
+			.catch(() => undefined)
+			.then(() =>
+				axios.request({
+					url: route.url,
+					method: route.method,
+				})
+			)
 			.then((response) => {
 				toast.success(response.data?.message ?? "Logged out")
 			})

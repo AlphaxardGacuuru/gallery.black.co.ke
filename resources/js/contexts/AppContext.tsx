@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import type { ChangeEvent } from "react"
 import Axios from "@/lib/axios"
+import { useSyncPushSubscription } from "@/hooks/use-push-notifications"
 import type {
 	AppContextValue,
 	AppProviderProps,
@@ -212,6 +213,8 @@ export const AppProvider = ({ children }: AppProviderProps) => {
 			setLocalStorage("auth", auth)
 		}
 	}, [auth])
+
+	useSyncPushSubscription(auth?.id)
 
 	const value: AppContextValue = {
 		messages,
