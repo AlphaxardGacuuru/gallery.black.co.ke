@@ -66,7 +66,7 @@ function Earnings({ earnings }: { earnings?: ReferralEarnings }) {
 						You earn {formatKes(settings.rewardAmount)} for every{" "}
 						{settings.threshold} friends who join
 						{settings.photoBonusAmount > 0 &&
-							`, plus ${formatKes(settings.photoBonusAmount)} when a friend posts their first photo`}
+							`, plus ${formatKes(settings.photoBonusAmount)} for every ${settings.threshold} who post a photo`}
 						. Rewards are sent to your M-Pesa once a full batch is reached, and
 						"On its way" is money that's been sent but not confirmed yet.
 					</p>

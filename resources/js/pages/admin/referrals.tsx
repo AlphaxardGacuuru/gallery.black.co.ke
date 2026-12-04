@@ -151,7 +151,7 @@ function RewardSettings({
 			<Heading
 				variant="small"
 				title="Referral reward"
-				description="Every full batch of referrals splits the reward evenly. The photo bonus is paid once for each referred user who posts a photo, with no batch needed. Set it to 0 to turn it off."
+				description="Every full batch of referrals splits the reward evenly. The photo bonus works the same way, for every full batch of referred users who post a photo. Set it to 0 to turn it off."
 			/>
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
 				<Input

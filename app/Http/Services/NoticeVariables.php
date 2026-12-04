@@ -33,7 +33,7 @@ class NoticeVariables
                 'resolve' => fn() => $this->referralService->settings()['threshold'],
             ],
             'photoBonusAmount' => [
-                'description' => 'Bonus per referred friend who posts (KES)',
+                'description' => 'Bonus per batch of referred friends who post (KES)',
                 'resolve' => fn() => $this->referralService->settings()['photoBonusAmount'],
             ],
             'topPrize' => [

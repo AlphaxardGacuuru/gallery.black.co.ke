@@ -206,7 +206,7 @@ class SupportAgent implements Agent, Conversational, HasStructuredOutput
                 $referral['rewardAmount'],
                 $referral['threshold'],
                 $referral['photoBonusAmount'] > 0
-                    ? ", plus KES {$referral['photoBonusAmount']} for each referred friend who posts a photo"
+                    ? ", plus KES {$referral['photoBonusAmount']} for every {$referral['threshold']} referred friends who post a photo"
                     : '',
             ),
         ]);

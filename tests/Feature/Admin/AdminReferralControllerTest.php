@@ -152,11 +152,13 @@ class AdminReferralControllerTest extends TestCase
         Setting::query()->updateOrCreate(['key' => 'referral_photo_bonus_amount'], ['value' => 20]);
 
         $referrer = User::factory()->create(['phone' => '0700123456']);
-        $poster = User::factory()->create();
-        Photo::factory()->create(['user_id' => $poster->id]);
+        $posters = User::factory()
+            ->count(2)
+            ->create()
+            ->each(fn(User $poster) => Photo::factory()->create(['user_id' => $poster->id]));
         $old = collect([
-            Referral::create(['referrer_id' => $referrer->id, 'referred_id' => $poster->id]),
-            Referral::create(['referrer_id' => $referrer->id, 'referred_id' => User::factory()->create()->id]),
+            Referral::create(['referrer_id' => $referrer->id, 'referred_id' => $posters[0]->id]),
+            Referral::create(['referrer_id' => $referrer->id, 'referred_id' => $posters[1]->id]),
             Referral::create(['referrer_id' => $referrer->id, 'referred_id' => User::factory()->create()->id]),
         ]);
 
@@ -169,7 +171,8 @@ class AdminReferralControllerTest extends TestCase
         $admin = User::factory()->create(['email' => config('admin.email')]);
 
         // Two full batches: 3 old referrals at 50 each, 1 new one at 100,
-        // plus the old referral's photo bonus at 20 (not 60).
+        // plus one batch of photo bonuses from the two old posters at 10
+        // each (20 / 2, not 60 / 2).
         $this->actingAs($admin, 'sanctum')
             ->getJson('/api/admin/referrals')
             ->assertJsonPath('data.leaderboard.0.eligibleAmount', 270);
@@ -193,7 +196,8 @@ class AdminReferralControllerTest extends TestCase
             $this->assertEquals(50.0, (float) $referral->fresh()->amount_paid);
         }
         $this->assertEquals(100.0, (float) $new->fresh()->amount_paid);
-        $this->assertEquals(20.0, (float) $old->first()->fresh()->photo_bonus_amount);
+        $this->assertEquals(10.0, (float) $old[0]->fresh()->photo_bonus_amount);
+        $this->assertEquals(10.0, (float) $old[1]->fresh()->photo_bonus_amount);
     }
 
     public function test_a_confirmed_webhook_marks_referrals_paid_and_notifies_the_referrer(): void
@@ -326,11 +330,11 @@ class AdminReferralControllerTest extends TestCase
             ->assertJsonPath('data.photoBonusAmount', 20);
     }
 
-    public function test_a_referral_that_posts_a_photo_earns_a_bonus_even_below_the_threshold(): void
+    public function test_photo_bonuses_are_paid_for_each_full_batch_of_referrals_who_post(): void
     {
         Event::fake([KopokopoTransferInitiated::class]);
-        $this->setThresholdAndReward(threshold: 5, rewardAmount: 100);
-        Setting::query()->updateOrCreate(['key' => 'referral_photo_bonus_amount'], ['value' => 20]);
+        $this->setThresholdAndReward(threshold: 2, rewardAmount: 100);
+        Setting::query()->updateOrCreate(['key' => 'referral_photo_bonus_amount'], ['value' => 40]);
 
         $referrer = User::factory()->create(['phone' => '0700123456']);
         $poster = User::factory()->create();
@@ -341,16 +345,26 @@ class AdminReferralControllerTest extends TestCase
 
         $admin = User::factory()->create(['email' => config('admin.email')]);
 
-        // Two referrals are short of the batch of 5, so only the one photo
-        // bonus is owed (once, however many photos they posted).
+        // One batch of sign-ups, but only one of the two has posted, so
+        // the photo bonus batch isn't full yet.
         $this->actingAs($admin, 'sanctum')
             ->getJson('/api/admin/referrals')
-            ->assertJsonPath('data.leaderboard.0.eligibleAmount', 20);
+            ->assertJsonPath('data.leaderboard.0.eligibleAmount', 100);
+
+        $secondPoster = User::factory()->create();
+        Photo::factory()->create(['user_id' => $secondPoster->id]);
+        $secondPostedReferral = Referral::create(['referrer_id' => $referrer->id, 'referred_id' => $secondPoster->id]);
+
+        // Still one batch of sign-ups (the third waits for a fourth), and
+        // now one batch of posters: 2 x 20, once each however many photos.
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/referrals')
+            ->assertJsonPath('data.leaderboard.0.eligibleAmount', 140);
 
         $this->partialMock(KopokopoTransferService::class, function ($mock) {
             $mock->shouldReceive('initiateTransfer')
                 ->once()
-                ->withArgs(fn($request) => (int) $request->input('amount') === 20)
+                ->withArgs(fn($request) => (int) $request->input('amount') === 140)
                 ->andReturn([true, 'Transfer initiated', [
                     'status' => 'success',
                     'location' => 'https://api.kopokopo.com/api/v1/send_money/bonus-transfer-1',
@@ -362,15 +376,18 @@ class AdminReferralControllerTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', true);
 
-        $postedReferral->refresh();
-        $this->assertSame('bonus-transfer-1', $postedReferral->photo_bonus_reference);
-        $this->assertEquals(20.0, (float) $postedReferral->photo_bonus_amount);
-        $this->assertNull($postedReferral->photo_bonus_paid_at);
-        // The batch reward is untouched, it hasn't been earned yet.
-        $this->assertNull($postedReferral->kopokopo_reference);
+        collect([$postedReferral, $secondPostedReferral])
+            ->each(function (Referral $referral) {
+                $referral->refresh();
+                $this->assertSame('bonus-transfer-1', $referral->photo_bonus_reference);
+                $this->assertEquals(20.0, (float) $referral->photo_bonus_amount);
+                $this->assertNull($referral->photo_bonus_paid_at);
+            });
         $this->assertNull($lurkerReferral->fresh()->photo_bonus_reference);
+        // The third sign-up's reward hasn't been earned yet.
+        $this->assertNull($secondPostedReferral->kopokopo_reference);
 
-        // While that transfer is in flight, the bonus isn't owed again.
+        // While that transfer is in flight, nothing is owed again.
         $this->actingAs($admin, 'sanctum')
             ->getJson('/api/admin/referrals')
             ->assertJsonPath('data.leaderboard.0.eligibleAmount', 0);
@@ -382,10 +399,13 @@ class AdminReferralControllerTest extends TestCase
         Setting::query()->updateOrCreate(['key' => 'referral_photo_bonus_amount'], ['value' => 20]);
 
         $referrer = User::factory()->create(['phone' => '0700123456']);
-        $poster = User::factory()->create();
-        Photo::factory()->create(['user_id' => $poster->id]);
-        Referral::create(['referrer_id' => $referrer->id, 'referred_id' => $poster->id]);
-        Referral::create(['referrer_id' => $referrer->id, 'referred_id' => User::factory()->create()->id]);
+        User::factory()
+            ->count(2)
+            ->create()
+            ->each(function (User $poster) use ($referrer) {
+                Photo::factory()->create(['user_id' => $poster->id]);
+                Referral::create(['referrer_id' => $referrer->id, 'referred_id' => $poster->id]);
+            });
 
         $this->partialMock(KopokopoTransferService::class, function ($mock) {
             $mock->shouldReceive('initiateTransfer')
@@ -403,7 +423,7 @@ class AdminReferralControllerTest extends TestCase
             ->assertJsonPath('status', true);
 
         $this->assertSame(2, Referral::where('kopokopo_reference', 'combined-transfer')->count());
-        $this->assertSame(1, Referral::where('photo_bonus_reference', 'combined-transfer')->count());
+        $this->assertSame(2, Referral::where('photo_bonus_reference', 'combined-transfer')->count());
     }
 
     public function test_a_confirmed_webhook_marks_photo_bonuses_paid_and_notifies_the_whole_amount(): void

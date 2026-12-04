@@ -57,8 +57,9 @@ class Referral extends Model
             ['threshold' => $threshold, 'rewardAmount' => $rewardAmount, 'photoBonusAmount' => $photoBonusAmount]
                 = app(ReferralService::class)->settings();
 
+            // Both are set per batch, so each referral carries its share.
             $referral->reward_rate ??= $threshold > 0 ? round($rewardAmount / $threshold, 2) : 0;
-            $referral->photo_bonus_rate ??= $photoBonusAmount;
+            $referral->photo_bonus_rate ??= $threshold > 0 ? round($photoBonusAmount / $threshold, 2) : 0;
         });
     }
 
@@ -120,15 +121,25 @@ class Referral extends Model
      * group of their still-unpaid referrals is paid, each referral at its
      * own reward_rate (the price when it was made), so older referrals
      * aren't re-priced when the reward changes. Partial groups short of
-     * the threshold aren't paid yet. On top of that, each referral whose
-     * referred user has posted a photo earns its photo_bonus_rate once,
-     * with no threshold. Referrals of flagged users don't count.
+     * the threshold aren't paid yet. The photo bonus works the same way:
+     * every full $threshold-sized group of referrals whose referred user has
+     * posted a photo is paid, each at its own photo_bonus_rate, once per
+     * referral. Referrals of flagged users don't count.
      *
      * @return array{batches: int, referralIds: array<int, string>, totalAmount: float, photoBonusReferralIds: array<int, string>}
      */
     public static function eligiblePayout(string $referrerId, int $threshold): array
     {
-        $photoBonuses = static::query()
+        if ($threshold < 1) {
+            return [
+                'batches' => 0,
+                'referralIds' => [],
+                'totalAmount' => 0.0,
+                'photoBonusReferralIds' => [],
+            ];
+        }
+
+        $posted = static::query()
             ->where('referrer_id', $referrerId)
             ->whereHas('referred', fn($query) => $query->unflagged())
             ->unpaidPhotoBonus()
@@ -136,16 +147,8 @@ class Referral extends Model
             ->oldest('created_at')
             ->get(['id', 'photo_bonus_rate']);
 
+        $photoBonuses = $posted->take(intdiv($posted->count(), $threshold) * $threshold);
         $photoBonusTotal = (float) $photoBonuses->sum('photo_bonus_rate');
-
-        if ($threshold < 1) {
-            return [
-                'batches' => 0,
-                'referralIds' => [],
-                'totalAmount' => $photoBonusTotal,
-                'photoBonusReferralIds' => $photoBonuses->pluck('id')->all(),
-            ];
-        }
 
         $unpaid = static::query()
             ->where('referrer_id', $referrerId)

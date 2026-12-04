@@ -73,8 +73,8 @@ Black Gallery is a Kenyan photo challenge app. People post photos into a weekly 
 ## Referrals
 
 - Your referral link is in Settings > Referrals. A friend counts as your referral when they create a new account through your link. Existing accounts can't be referred, and you can't refer yourself.
-- Rewards are paid for every full batch of referrals, as set under "Live settings". Unfinished batches aren't paid yet. Rewards are sent to your M-Pesa by the support team.
-- Settings > Referrals shows "Your earnings": "Paid to you" is money M-Pesa has confirmed, "On its way" has been sent but not confirmed yet, and "Owed to you" is earned (full batches and photo bonuses) but not sent yet. Referrals in an unfinished batch aren't counted as owed until the batch is full. If "On its way" doesn't clear within a day, or the customer says money shown as paid never arrived, hand the ticket to the support team.
+- Rewards are paid for every full batch of referrals, as set under "Live settings". When there's a photo bonus, it's paid the same way, for every full batch of referred friends who have posted a photo, once per friend. Unfinished batches aren't paid yet. Rewards are sent to your M-Pesa by the support team.
+- Settings > Referrals shows "Your earnings": "Paid to you" is money M-Pesa has confirmed, "On its way" has been sent but not confirmed yet, and "Owed to you" is earned (full batches of referrals and of photo bonuses) but not sent yet. Referrals in an unfinished batch aren't counted as owed until the batch is full. If "On its way" doesn't clear within a day, or the customer says money shown as paid never arrived, hand the ticket to the support team.
 
 ## The app and notifications
 
