@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Laragear\TwoFactor\TwoFactorAuthentication;
@@ -459,6 +460,11 @@ class User extends Authenticatable implements CanResetPassword, MustVerifyEmail
         return $this->hasMany(UserLogin::class);
     }
 
+    public function ipDays(): HasMany
+    {
+        return $this->hasMany(UserIpDay::class);
+    }
+
     /*
      * Custom functions
      */
@@ -483,6 +489,30 @@ class User extends Authenticatable implements CanResetPassword, MustVerifyEmail
         static::withoutTimestamps(fn () => $this
             ->forceFill(['last_active_at' => now()])
             ->saveQuietly());
+    }
+
+    /**
+     * Note the IP address the user is using today, once per address and
+     * day. Sign-ins are rare since API tokens last, so this catches the
+     * networks they use in between. The cache saves a query on every
+     * request, and the unique index catches anything it misses.
+     */
+    public function recordIp(?string $ipAddress): void
+    {
+        $today = today()->toDateString();
+
+        if (! $ipAddress || ! Cache::add("user-ip:{$this->id}:{$ipAddress}:{$today}", true, now()->endOfDay())) {
+            return;
+        }
+
+        UserIpDay::query()
+            ->insertOrIgnore([
+                'id' => (string) Str::uuid(),
+                'user_id' => $this->id,
+                'ip_address' => $ipAddress,
+                'seen_on' => $today,
+                'created_at' => now(),
+            ]);
     }
 
     /**

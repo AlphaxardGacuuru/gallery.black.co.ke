@@ -18,6 +18,7 @@ class TrackUserActivity
         $response = $next($request);
 
         $request->user()?->markActive();
+        $request->user()?->recordIp($request->ip());
 
         return $response;
     }

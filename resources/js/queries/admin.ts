@@ -1449,3 +1449,38 @@ export function useAdminEmailLogs(
 		placeholderData: keepPreviousData,
 	})
 }
+
+export type AdminRelatedAccount = {
+	id: string
+	name: string
+	email: string
+	avatar: string | null
+	flagged: boolean
+	createdAt: string
+	/** M-Pesa numbers both accounts have had, e.g. "0712345678". */
+	mpesaNumbers: string[]
+	ips: {
+		ipAddress: string
+		/** Days the related account used this IP. */
+		days: number
+		/** Of those, days this user used it too. */
+		sameDays: number
+		/** "2026-12-01" */
+		lastSeenOn: string
+	}[]
+}
+
+/**
+ * Accounts that may belong to the same person as this user, through a
+ * shared M-Pesa number or IP address. Only fetched while the dialog is open.
+ */
+export function useAdminRelatedAccounts(userId: string, enabled: boolean) {
+	return useQuery({
+		enabled,
+		queryKey: ["admin", "users", userId, "related"],
+		queryFn: () =>
+			Axios.get<{ data: AdminRelatedAccount[] }>(
+				`api/admin/users/${userId}/related`
+			).then((res) => res.data.data),
+	})
+}

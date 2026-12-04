@@ -5,6 +5,7 @@ use App\Jobs\ExpireStalePurchasesJob;
 use App\Models\EmailLog;
 use App\Models\PhotoCompetition;
 use App\Models\UserEvent;
+use App\Models\UserIpDay;
 use App\Models\UserLogin;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -66,10 +67,11 @@ Schedule::command('app:reconcile-kopokopo-transfers')
     ->everyFiveMinutes()
     ->withoutOverlapping();
 
-// Sign-in records older than UserLogin::RETENTION_DAYS, raw page views
-// older than UserEvent::PAGE_VIEW_RETENTION_DAYS (their daily totals are
-// kept) and email logs older than EmailLog::RETENTION_DAYS.
-Schedule::command('model:prune', ['--model' => [UserLogin::class, UserEvent::class, EmailLog::class]])
+// Sign-in records and daily IP addresses older than
+// UserLogin::RETENTION_DAYS, raw page views older than
+// UserEvent::PAGE_VIEW_RETENTION_DAYS (their daily totals are kept) and
+// email logs older than EmailLog::RETENTION_DAYS.
+Schedule::command('model:prune', ['--model' => [UserLogin::class, UserIpDay::class, UserEvent::class, EmailLog::class]])
     ->daily();
 
 // Daily usage totals for the analytics agent, counted once the day is over.

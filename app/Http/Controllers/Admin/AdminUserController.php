@@ -6,6 +6,7 @@ use App\Enums\VerificationReason;
 use App\Events\PhoneNumberRequestedEvent;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
+use App\Http\Services\RelatedAccountService;
 use App\Http\Services\UserService;
 use App\Models\Setting;
 use App\Models\User;
@@ -43,6 +44,34 @@ class AdminUserController extends Controller
 
         return response()->json([
             'data' => new UserResource($user->fresh()),
+        ]);
+    }
+
+    /**
+     * Accounts that may belong to the same person as $user, through a
+     * shared M-Pesa number or IP address. See RelatedAccountService.
+     */
+    public function related(User $user, RelatedAccountService $relatedAccountService): JsonResponse
+    {
+        return response()->json([
+            'data' => $relatedAccountService->forUser($user)
+                ->map(fn (array $match) => [
+                    'id' => $match['user']->id,
+                    'name' => $match['user']->name,
+                    'email' => $match['user']->email,
+                    'avatar' => $match['user']->avatar,
+                    'flagged' => $match['user']->isFlagged(),
+                    'createdAt' => $match['user']->created_at,
+                    'mpesaNumbers' => $match['mpesaNumbers'],
+                    'ips' => $match['ips']
+                        ->map(fn (object $ip) => [
+                            'ipAddress' => $ip->ip_address,
+                            'days' => (int) $ip->days,
+                            'sameDays' => (int) $ip->same_days,
+                            'lastSeenOn' => $ip->last_seen_on,
+                        ])
+                        ->all(),
+                ]),
         ]);
     }
 

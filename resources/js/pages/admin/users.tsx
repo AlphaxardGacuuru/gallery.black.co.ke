@@ -29,10 +29,12 @@ import { cn } from "@/lib/utils"
 import { Head } from "@/lib/spa"
 import toast from "@/lib/toast"
 import {
+	type AdminRelatedAccount,
 	type AdminUser,
 	useAddKopokopoRecipient,
 	useAdminDashboard,
 	useAdminKopokopoRecipients,
+	useAdminRelatedAccounts,
 	useAdminUserSettings,
 	useAdminUsers,
 	useAttachReferrer,
@@ -337,6 +339,99 @@ const FLAG_REASONS = [
 ]
 
 const OTHER_FLAG_REASON = "other"
+
+/**
+ * "Related" cell: a dialog listing accounts that may belong to the same
+ * person, through a shared M-Pesa number or IP address, strongest first.
+ */
+function RelatedAccountsCell({ user }: { user: AdminUser }) {
+	const [open, setOpen] = useState(false)
+	const { data: accounts, isLoading } = useAdminRelatedAccounts(user.id, open)
+
+	return (
+		<Dialog
+			open={open}
+			onOpenChange={setOpen}>
+			<DialogTrigger asChild>
+				<Button
+					variant="outline"
+					size="sm">
+					Related
+				</Button>
+			</DialogTrigger>
+			<DialogContent className="sm:max-w-lg">
+				<DialogTitle>Accounts related to {user.name}</DialogTitle>
+				<DialogDescription>
+					A shared M-Pesa number means the number moved from one account to the
+					other. A shared IP is weaker: mobile data puts many people on the same
+					IP, so look for several days, or days both used it at once.
+				</DialogDescription>
+
+				<div className="max-h-96 space-y-2 overflow-y-auto">
+					{isLoading ? (
+						Array.from({ length: 3 }).map((_, index) => (
+							<Skeleton
+								key={index}
+								className="h-16"
+							/>
+						))
+					) : !accounts?.length ? (
+						<p className="py-6 text-center text-sm text-muted-foreground">
+							No related accounts found
+						</p>
+					) : (
+						accounts.map((account) => (
+							<RelatedAccountRow
+								key={account.id}
+								account={account}
+							/>
+						))
+					)}
+				</div>
+			</DialogContent>
+		</Dialog>
+	)
+}
+
+function RelatedAccountRow({ account }: { account: AdminRelatedAccount }) {
+	return (
+		<div className="space-y-1.5 rounded-lg border p-3 text-sm">
+			<div className="flex min-w-0 items-center gap-2">
+				<a
+					href={`/users/${account.id}`}
+					target="_blank"
+					rel="noreferrer"
+					className="truncate font-medium hover:underline">
+					{account.name}
+				</a>
+				{account.flagged && <Badge variant="destructive">Flagged</Badge>}
+			</div>
+			<p className="truncate text-xs text-muted-foreground">
+				{account.email} · Joined {account.createdAt}
+			</p>
+			{account.mpesaNumbers.length > 0 && (
+				<p>
+					<span className="font-medium">Same M-Pesa number:</span>{" "}
+					{account.mpesaNumbers.join(", ")}
+				</p>
+			)}
+			{account.ips.map((ip) => (
+				<p
+					key={ip.ipAddress}
+					className="text-muted-foreground">
+					<span className="font-mono text-foreground">{ip.ipAddress}</span>{" "}
+					{ip.days} {ip.days === 1 ? "day" : "days"}
+					{ip.sameDays > 0 && `, ${ip.sameDays} on the same day`}, last{" "}
+					{new Date(`${ip.lastSeenOn}T00:00`).toLocaleDateString(undefined, {
+						day: "numeric",
+						month: "short",
+						year: "numeric",
+					})}
+				</p>
+			))}
+		</div>
+	)
+}
 
 /**
  * Flag switch: turning it on opens a confirmation dialog with an
@@ -980,6 +1075,12 @@ export default function AdminUsers() {
 			accessorKey: "created_at",
 			header: "Created At",
 			cell: ({ row }) => <span className="">{row.original.createdAt}</span>,
+		},
+		{
+			id: "related",
+			header: "Related",
+			enableSorting: false,
+			cell: ({ row }) => <RelatedAccountsCell user={row.original} />,
 		},
 		{
 			id: "flagged",

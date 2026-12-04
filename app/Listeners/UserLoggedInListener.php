@@ -29,6 +29,7 @@ class UserLoggedInListener
         $this->recordLogin($event->user);
 
         $event->user->markActive();
+        $event->user->recordIp(request()->ip());
     }
 
     /**
