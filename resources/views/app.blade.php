@@ -47,6 +47,33 @@
         html.dark {
             background-color: oklch(0.145 0 0);
         }
+
+        /* The spinner below shows until the app draws its first page */
+        #app-loading {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: oklch(0.556 0 0);
+            pointer-events: none;
+        }
+
+        #app-loading svg {
+            width: 24px;
+            height: 24px;
+            animation: app-loading-spin 1s linear infinite;
+        }
+
+        #app:has(> *) ~ #app-loading {
+            display: none;
+        }
+
+        @keyframes app-loading-spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
     </style>
 
     <link rel="icon"
@@ -62,34 +89,39 @@
 
     <link rel="preconnect"
           href="https://fonts.bunny.net">
+    {{-- Loaded without holding up the first paint: a stylesheet on another host
+         can stall after the phone sat idle, and the page shows nothing until it arrives --}}
     <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600"
-          rel="stylesheet" />
+          rel="stylesheet"
+          media="print"
+          onload="this.media='all'" />
 
-    {{-- Reloads once if the page finished loading but the app never rendered
-         (for example a script that failed to load after the phone sat idle), so it
-         doesn't stay on a blank screen --}}
+    {{-- Reloads if the app still hasn't drawn anything 15 seconds after the page
+         opened (for example a request that stalled after the phone sat idle), at
+         most twice per tab, so it doesn't stay on a blank screen. Counted from the
+         page opening, not its load event, which a stalled request holds back --}}
     <script>
-        window.addEventListener('load', function() {
-            setTimeout(function() {
-                try {
-                    if (document.getElementById('app')?.childElementCount) {
-                        sessionStorage.removeItem('blank-screen-reload');
+        setTimeout(function() {
+            try {
+                if (document.getElementById('app')?.childElementCount) {
+                    sessionStorage.removeItem('blank-screen-reloads');
 
-                        return;
-                    }
-
-                    if (sessionStorage.getItem('blank-screen-reload')) {
-                        return;
-                    }
-
-                    sessionStorage.setItem('blank-screen-reload', '1');
-                } catch (e) {
                     return;
                 }
 
-                location.reload();
-            }, 8000);
-        });
+                var reloads = Number(sessionStorage.getItem('blank-screen-reloads')) || 0;
+
+                if (reloads >= 2) {
+                    return;
+                }
+
+                sessionStorage.setItem('blank-screen-reloads', String(reloads + 1));
+            } catch (e) {
+                return;
+            }
+
+            location.reload();
+        }, 15000);
     </script>
 
     @viteReactRefresh
@@ -140,6 +172,23 @@
 
 <body class="font-sans antialiased">
     <div id="app"></div>
+
+    {{-- Shown until the app draws its first page (hidden by the style in the
+         head once #app has content), so a slow load shows a spinner instead of
+         an empty screen --}}
+    <div id="app-loading"
+         role="status"
+         aria-label="Loading">
+        <svg xmlns="http://www.w3.org/2000/svg"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="2"
+             stroke-linecap="round"
+             stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+        </svg>
+    </div>
 </body>
 
 </html>
