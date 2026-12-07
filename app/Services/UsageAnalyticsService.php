@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\UserEventName;
 use App\Models\Photo;
+use App\Models\LeaderboardChallengeWinner;
 use App\Models\PhotoCompetitionWinner;
 use App\Models\PhotoLike;
 use App\Models\PhotoPurchase;
@@ -238,6 +239,10 @@ class UsageAnalyticsService
             'prizes_awarded' => [
                 'count' => PhotoCompetitionWinner::query()->whereBetween('created_at', [$start, $end])->count(),
                 'amount' => (int) PhotoCompetitionWinner::query()->whereBetween('created_at', [$start, $end])->sum('prize_amount'),
+            ],
+            'monthly_leaderboard_prizes_awarded' => [
+                'count' => LeaderboardChallengeWinner::query()->whereBetween('created_at', [$start, $end])->count(),
+                'amount' => (int) LeaderboardChallengeWinner::query()->whereBetween('created_at', [$start, $end])->sum('prize_amount'),
             ],
             'photo_sales' => [
                 'count' => (clone $photoSales)->count(),

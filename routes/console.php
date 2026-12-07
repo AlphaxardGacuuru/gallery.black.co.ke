@@ -63,6 +63,13 @@ Schedule::command('app:post-seed-likes')
     ->everyTenMinutes()
     ->withoutOverlapping();
 
+// Last month's leaderboard challenge winners, once every weekly challenge
+// ending in it has ended. The command does each month once, so it's safe
+// to run often.
+Schedule::command('app:end-leaderboard-challenge')
+    ->hourly()
+    ->withoutOverlapping();
+
 Schedule::command('app:reconcile-kopokopo-transfers')
     ->everyFiveMinutes()
     ->withoutOverlapping();

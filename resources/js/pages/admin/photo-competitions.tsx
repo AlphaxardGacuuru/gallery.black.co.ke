@@ -9,6 +9,7 @@ import {
 import { useState } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
 import { Head } from "@/lib/spa"
+import LeaderboardChallengeSettings from "@/components/admin/LeaderboardChallengeSettings"
 import AdminStatCard from "@/components/admin/AdminStatCard"
 import Heading from "@/components/heading"
 import { errorMessage } from "@/components/photos/upload-errors"
@@ -1339,6 +1340,7 @@ export default function AdminPhotoCompetitions() {
 								seedPhotosPerPoster={data.seedPhotosPerPoster}
 							/>
 							<SeedLikeSettings seedLikes={data.seedLikes} />
+							<LeaderboardChallengeSettings />
 						</div>
 
 						<Card className="overflow-hidden">

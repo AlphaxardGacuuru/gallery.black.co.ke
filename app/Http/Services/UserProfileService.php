@@ -3,6 +3,7 @@
 namespace App\Http\Services;
 
 use App\Models\Photo;
+use App\Models\LeaderboardChallengeWinner;
 use App\Models\PhotoCompetitionWinner;
 use App\Models\User;
 use Carbon\Carbon;
@@ -34,7 +35,10 @@ class UserProfileService extends Service
 				'likes' => (int) $user->photos()->sum('likes_count'),
 				'cashWon' => (int) PhotoCompetitionWinner::query()
 					->where('user_id', $user->id)
-					->sum('prize_amount'),
+					->sum('prize_amount')
+					+ (int) LeaderboardChallengeWinner::query()
+						->where('user_id', $user->id)
+						->sum('prize_amount'),
 				'leaderboardPosition' => $this->photoCompetitionService->leaderboardPosition($user),
 			],
 		];

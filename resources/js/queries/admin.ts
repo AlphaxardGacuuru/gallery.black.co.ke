@@ -1484,3 +1484,67 @@ export function useAdminRelatedAccounts(userId: string, enabled: boolean) {
 			).then((res) => res.data.data),
 	})
 }
+
+export type AdminLeaderboardChallengeWinner = {
+	id: string
+	position: number
+	prizeAmount: number
+	prizePaidAt: string | null
+	kopokopoReference: string | null
+	userName: string | null
+	userPhone: string | null
+	isSeed: boolean
+}
+
+export type AdminLeaderboardChallenge = {
+	prizeTiers: number[]
+	/** Recent months that had winners, newest first. "2026-11" */
+	months: { month: string; winners: AdminLeaderboardChallengeWinner[] }[]
+}
+
+export function useAdminLeaderboardChallenge() {
+	return useQuery({
+		queryKey: ["admin", "leaderboard-challenge"],
+		queryFn: () =>
+			Axios.get<{ data: AdminLeaderboardChallenge }>(
+				"api/admin/leaderboard-challenge"
+			).then((res) => res.data.data),
+	})
+}
+
+export function useUpdateLeaderboardPrizeTiers() {
+	const queryClient = useQueryClient()
+
+	return useMutation({
+		mutationFn: (prizeTiers: number[]) =>
+			Axios.put("api/admin/leaderboard-challenge/prize-tiers", { prizeTiers }),
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: ["admin", "leaderboard-challenge"],
+			})
+		},
+	})
+}
+
+export function usePayLeaderboardWinner() {
+	const queryClient = useQueryClient()
+
+	return useMutation({
+		// Same status-in-body convention as usePayCompetitionWinner.
+		mutationFn: (winnerId: string) =>
+			Axios.post<{ status: unknown; message: string }>(
+				`api/admin/leaderboard-challenge-winners/${winnerId}/pay`
+			).then((res) => {
+				if (res.data.status !== true) {
+					throw new Error(res.data.message)
+				}
+
+				return res.data
+			}),
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: ["admin", "leaderboard-challenge"],
+			})
+		},
+	})
+}

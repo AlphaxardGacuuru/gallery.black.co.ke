@@ -7,10 +7,10 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use App\Models\Photo;
 use App\Models\PhotoCompetition;
-use App\Models\PhotoCompetitionWinner;
 use App\Models\PhotoPurchase;
 use App\Models\PhotoSlotPurchase;
 use App\Models\User;
+use App\Services\LeaderboardService;
 use Illuminate\Support\Facades\DB;
 
 class PhotoCompetitionService extends Service
@@ -199,7 +199,7 @@ class PhotoCompetitionService extends Service
 	/**
 	 * Highest placement a leaderboard counts (prize tiers stop at 10).
 	 */
-	public const LEADERBOARD_POSITIONS = 10;
+	public const LEADERBOARD_POSITIONS = LeaderboardService::POSITIONS;
 
 	/**
 	 * Every user who has posted (seed accounts included), ranked by their placements: most 1st
@@ -261,33 +261,6 @@ class PhotoCompetitionService extends Service
 
 	protected function leaderboardQuery(): Builder
 	{
-		$positions = range(1, self::LEADERBOARD_POSITIONS);
-
-		$placements = PhotoCompetitionWinner::query()
-			->select('user_id')
-			->groupBy('user_id');
-
-		foreach ($positions as $position) {
-			$placements->selectRaw(
-				"SUM(CASE WHEN position = ? THEN 1 ELSE 0 END) AS position_{$position}_count",
-				[$position]
-			);
-		}
-
-		$users = User::query()
-			->whereHas('photos')
-			->leftJoinSub($placements, 'placements', 'placements.user_id', '=', 'users.id')
-			->select('users.*')
-			->withCount('photos');
-
-		foreach ($positions as $position) {
-			$column = "position_{$position}_count";
-
-			$users->selectRaw("COALESCE(placements.{$column}, 0) AS {$column}")
-				->orderByDesc($column);
-		}
-
-		return $users->orderByDesc('photos_count')
-			->orderBy('users.id');
+		return LeaderboardService::query();
 	}
 }

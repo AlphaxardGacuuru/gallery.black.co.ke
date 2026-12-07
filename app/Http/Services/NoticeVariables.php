@@ -4,6 +4,7 @@ namespace App\Http\Services;
 
 use App\Models\PhotoCompetition;
 use App\Models\User;
+use App\Services\LeaderboardChallengeService;
 use Closure;
 use Illuminate\Support\Str;
 
@@ -39,6 +40,11 @@ class NoticeVariables
             'topPrize' => [
                 'description' => 'First place prize (KES)',
                 'resolve' => fn() => PhotoCompetition::prizeTiers()[0] ?? null,
+            ],
+            'monthlyTopPrize' => [
+                'description' => 'Monthly leaderboard first place prize (KES)',
+                // 0 means no monthly prizes, so a notice using it isn't shown.
+                'resolve' => fn() => LeaderboardChallengeService::prizeTiers()[0] ?: null,
             ],
             'firstName' => [
                 'description' => "The viewer's first name",

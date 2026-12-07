@@ -327,9 +327,18 @@ export type LeaderboardEntry = {
 /** What the leaderboard ranks by: challenge placements or money spent. */
 export type LeaderboardRanking = "placements" | "spend"
 
-type LeaderboardPage = {
+export type LeaderboardPage = {
 	data: LeaderboardEntry[]
-	meta: { current_page: number; last_page: number }
+	meta: {
+		current_page: number
+		last_page: number
+		/**
+		 * Placements leaderboard only: the KES its 1st to 10th places win when
+		 * the month ends, and when that is.
+		 */
+		prizeTiers?: number[]
+		monthEndsAt?: string
+	}
 }
 
 export function useLeaderboard(by: LeaderboardRanking = "placements") {

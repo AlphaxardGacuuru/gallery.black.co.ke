@@ -63,6 +63,8 @@ export default function Leaderboard() {
 		useLeaderboard(by)
 
 	const entries = data?.pages.flatMap((page) => page.data) ?? []
+	const meta = data?.pages[0]?.meta
+	const prizeTiers = (meta?.prizeTiers ?? []).filter((amount) => amount > 0)
 
 	return (
 		<>
@@ -98,6 +100,13 @@ export default function Leaderboard() {
 					))}
 				</div>
 
+				{by === "placements" && prizeTiers.length > 0 && meta?.monthEndsAt && (
+					<MonthlyPrizes
+						prizeTiers={prizeTiers}
+						monthEndsAt={meta.monthEndsAt}
+					/>
+				)}
+
 				{isLoading ? (
 					<div className="space-y-2">
 						{Array.from({ length: 8 }).map((_, index) => (
@@ -120,6 +129,9 @@ export default function Leaderboard() {
 								<LeaderboardRow
 									key={entry.userId}
 									entry={entry}
+									prize={
+										by === "placements" ? prizeTiers[entry.rank - 1] : undefined
+									}
 								/>
 							))}
 						</ol>
@@ -141,7 +153,56 @@ export default function Leaderboard() {
 	)
 }
 
-function LeaderboardRow({ entry }: { entry: LeaderboardEntry }) {
+/**
+ * The monthly leaderboard challenge: whoever is at the top of this
+ * leaderboard when the month ends wins these prizes.
+ */
+function MonthlyPrizes({
+	prizeTiers,
+	monthEndsAt,
+}: {
+	prizeTiers: number[]
+	monthEndsAt: string
+}) {
+	return (
+		<div className="space-y-3 rounded-xl border bg-card p-4 text-sm shadow-sm">
+			<p className="text-muted-foreground">
+				<span className="font-medium text-foreground">Monthly prizes.</span> The
+				top of the leaderboard on{" "}
+				{new Date(monthEndsAt).toLocaleDateString(undefined, {
+					weekday: "long",
+					day: "numeric",
+					month: "long",
+				})}{" "}
+				wins:
+			</p>
+			<div className="flex flex-wrap gap-1.5">
+				{prizeTiers.map((amount, index) => (
+					<span
+						key={index}
+						className={cn(
+							"flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold",
+							index === 0
+								? "bg-amber-400 text-amber-950"
+								: "bg-muted text-foreground"
+						)}>
+						{index === 0 && <Trophy className="size-3" />}
+						{ORDINALS[index]} KES {amount.toLocaleString()}
+					</span>
+				))}
+			</div>
+		</div>
+	)
+}
+
+function LeaderboardRow({
+	entry,
+	prize,
+}: {
+	entry: LeaderboardEntry
+	/** KES this place would win if the month ended now. */
+	prize?: number
+}) {
 	const getInitials = useInitials()
 
 	// Only the positions this user actually finished at, best first. The
@@ -206,9 +267,16 @@ function LeaderboardRow({ entry }: { entry: LeaderboardEntry }) {
 					<p className="text-xs text-muted-foreground">No placements yet</p>
 				)}
 			</div>
-			<span className="shrink-0 text-xs text-muted-foreground">
-				{entry.photosCount} {entry.photosCount === 1 ? "photo" : "photos"}
-			</span>
+			<div className="shrink-0 text-right">
+				<p className="text-xs text-muted-foreground">
+					{entry.photosCount} {entry.photosCount === 1 ? "photo" : "photos"}
+				</p>
+				{!!prize && (
+					<p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+						KES {prize.toLocaleString()}
+					</p>
+				)}
+			</div>
 		</li>
 	)
 }

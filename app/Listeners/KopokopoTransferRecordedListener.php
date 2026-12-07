@@ -6,6 +6,7 @@ use App\Events\KopokopoTransferInitiated;
 use App\Events\KopokopoTransferRecordedEvent;
 use App\Http\Services\KopokopoTransferService;
 use App\Http\Services\Service;
+use App\Models\LeaderboardChallengeWinner;
 use App\Models\PhotoCompetitionWinner;
 use App\Models\PhotoPurchase;
 use App\Models\Referral;
@@ -35,6 +36,7 @@ class KopokopoTransferRecordedListener
 
         if ($transfer->isConfirmedSuccess()) {
             $this->confirmWinners($reference);
+            $this->confirmLeaderboardWinners($reference);
             $this->confirmReferrals($reference);
             $this->confirmPhotoSalePayouts($reference);
 
@@ -43,6 +45,11 @@ class KopokopoTransferRecordedListener
 
         if ($transfer->isConfirmedFailure()) {
             PhotoCompetitionWinner::query()
+                ->where('kopokopo_reference', $reference)
+                ->whereNull('prize_paid_at')
+                ->update(['kopokopo_reference' => null]);
+
+            LeaderboardChallengeWinner::query()
                 ->where('kopokopo_reference', $reference)
                 ->whereNull('prize_paid_at')
                 ->update(['kopokopo_reference' => null]);
@@ -118,6 +125,27 @@ class KopokopoTransferRecordedListener
                 KopokopoTransferService::prizeDescription($winners),
             );
         }
+    }
+
+    private function confirmLeaderboardWinners(string $reference): void
+    {
+        LeaderboardChallengeWinner::query()
+            ->with('user')
+            ->where('kopokopo_reference', $reference)
+            ->whereNull('prize_paid_at')
+            ->get()
+            ->each(function (LeaderboardChallengeWinner $winner) {
+                $winner->update(['prize_paid_at' => now()]);
+
+                if ($winner->user?->phone) {
+                    KopokopoTransferInitiated::dispatch(
+                        Service::normalizePhoneNumber($winner->user->phone),
+                        (float) $winner->prize_amount,
+                        $winner->user->name,
+                        KopokopoTransferService::leaderboardPrizeDescription($winner),
+                    );
+                }
+            });
     }
 
     /**

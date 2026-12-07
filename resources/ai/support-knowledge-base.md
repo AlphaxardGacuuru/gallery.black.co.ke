@@ -38,9 +38,16 @@ Black Gallery is a Kenyan photo challenge app. People post photos into a weekly 
 - Winners get the verified badge automatically.
 - Halfway through each challenge, everyone gets a reminder to enter or to share their photo for more likes.
 - To share a photo, tap the share button next to its likes. On phones this opens the share sheet (WhatsApp, Instagram and so on); elsewhere it copies the photo's link.
-- The Discover page shows photos from past challenges. The Leaderboard has two tabs. Placements ranks people by how many times they've won 1st place, then 2nd, and so on. Spend ranks people by how much they've spent on extra entries, extra photos and buying photos (phone change fees don't count). It only shows the order, never anyone's amounts.
+- The Discover page shows photos from past challenges. The Leaderboard has two tabs. Placements ranks people by how many times they've won 1st place, then 2nd, and so on. Spend ranks people by how much they've spent on extra entries, extra photos and buying photos (phone change fees don't count). It only shows the order, never anyone's amounts. The top of the Placements tab wins the monthly leaderboard prizes (see below).
 - Your profile (Profile in the menu) shows your picture and, in one row, your Posts, the Likes they've received, KES won in prizes (counted once you place, even before the M-Pesa payout arrives) and your leaderboard Rank (a dash until you post a photo). Big numbers are shortened, like 1.2K. Below that are your name and a grid of your posts. Tap anyone's picture or name on a photo or the Leaderboard to see their profile. To change your name or picture, use "Edit profile", which opens Settings > Profile.
 - Tap the bookmark icon on a photo to save it. Saved photos are on your profile under the Saved tab, which only you can see. Tap the bookmark again to remove it.
+
+## The monthly leaderboard challenge
+
+- Every month is a leaderboard challenge. At the end of the month, whoever is at the top of the Leaderboard's Placements tab wins the monthly prizes listed under "Live settings", 1st place on the Leaderboard getting the 1st place prize and so on. The tab shows the prizes and when the month ends, and what each place would win if the month ended now.
+- It's the same Leaderboard as always, so it counts every weekly placement ever, not just this month's. Moving up means placing in more weekly challenges.
+- Winners get a notification and their prize is sent to their M-Pesa like a weekly prize. If no monthly prizes are set, nothing is paid.
+- A flagged account can stay on the Leaderboard, but its prize isn't paid while it's flagged.
 
 ## Prize payouts
 

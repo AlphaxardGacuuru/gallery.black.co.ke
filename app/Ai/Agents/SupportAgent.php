@@ -12,6 +12,7 @@ use App\Models\PhotoSlotPurchase;
 use App\Models\SupportTicket;
 use App\Models\SupportTicketMessage;
 use App\Models\User;
+use App\Services\LeaderboardChallengeService;
 use App\Notifications\Messages\WebPushMessage;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Collection;
@@ -174,6 +175,23 @@ class SupportAgent implements Agent, Conversational, HasStructuredOutput
         ];
     }
 
+    /**
+     * "1st place: KES 1000, 2nd place: KES 500", stopping at the first
+     * unpaid place like the weekly tiers.
+     */
+    private function leaderboardPrizes(): string
+    {
+        $ordinals = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
+
+        $lines = collect(LeaderboardChallengeService::prizeTiers())
+            ->takeWhile(fn(int $amount) => $amount > 0)
+            ->map(fn(int $amount, int $index) => "{$ordinals[$index]} place: KES {$amount}");
+
+        return $lines->isEmpty()
+            ? 'none set, so nothing is paid for the monthly leaderboard right now'
+            : $lines->implode(', ');
+    }
+
     private function liveSettings(): string
     {
         $schedule = PhotoCompetition::schedule();
@@ -196,6 +214,7 @@ class SupportAgent implements Agent, Conversational, HasStructuredOutput
                 $schedule['endTime'],
             ),
             '- Prizes: '.($prizes === [] ? 'none set' : implode(', ', $prizes)),
+            '- Monthly leaderboard challenge prizes: '.$this->leaderboardPrizes(),
             '- Extra entry: '.$offer($extraEntry),
             '- Extra photo: '.$offer($extraPhoto),
             '- Buying photos: '.$offer($sale),

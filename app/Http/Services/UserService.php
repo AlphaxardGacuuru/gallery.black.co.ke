@@ -9,6 +9,7 @@ use App\Events\UserFlaggedEvent;
 use App\Events\UserVerifiedEvent;
 use App\Http\Resources\UserResource;
 use App\Models\Photo;
+use App\Models\LeaderboardChallengeWinner;
 use App\Models\PhotoCompetitionWinner;
 use App\Models\PhotoLike;
 use App\Models\PhotoPurchase;
@@ -230,6 +231,9 @@ class UserService extends Service
 	private function hasPaymentHistory(User $user): bool
 	{
 		return PhotoCompetitionWinner::query()
+				->where('user_id', $user->id)
+				->exists()
+			|| LeaderboardChallengeWinner::query()
 				->where('user_id', $user->id)
 				->exists()
 			|| PhotoPurchase::query()

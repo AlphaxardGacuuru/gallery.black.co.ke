@@ -6,6 +6,7 @@ use App\Events\KopokopoTransferRecordedEvent;
 use App\Http\Resources\KopokopoTransferResource;
 use App\Models\KopokopoTransfer;
 use App\Models\PhotoCompetition;
+use App\Models\LeaderboardChallengeWinner;
 use App\Models\PhotoCompetitionWinner;
 use App\Models\PhotoPurchase;
 use App\Models\Referral;
@@ -432,6 +433,54 @@ class KopokopoTransferService extends Service
             ->sortBy('position')
             ->map(fn(PhotoCompetitionWinner $winner) => '#' . $winner->position)
             ->pipe(fn(Collection $positions) => 'Black Gallery weekly challenge prize (' . $positions->implode(', ') . ')');
+    }
+
+    /**
+     * Pay a monthly leaderboard challenge prize. Same in-flight convention
+     * as payWinner(): this records kopokopo_reference, and the webhook sets
+     * prize_paid_at (see KopokopoTransferRecordedListener).
+     *
+     * @return array{0: bool, 1: string, 2: mixed}
+     */
+    public function payLeaderboardWinner(LeaderboardChallengeWinner $winner): array
+    {
+        $user = $winner->user;
+
+        return match (true) {
+            $winner->prize_paid_at !== null => [false, 'This prize has already been paid', null],
+            $winner->kopokopo_reference !== null => [false, 'A payout for this winner is already in progress', null],
+            ! $user => [false, 'This winner has no associated user', null],
+            $user->isFlagged() => [false, $user->name . ' is flagged. Unflag them before paying.', null],
+            ! $user->phone => [false, $user->name . ' has no M-Pesa phone number on file', null],
+            default => $this->sendLeaderboardPrize($winner, $user),
+        };
+    }
+
+    /**
+     * @return array{0: bool, 1: string, 2: mixed}
+     */
+    private function sendLeaderboardPrize(LeaderboardChallengeWinner $winner, User $user): array
+    {
+        [$status, $message, $data] = $this->initiateTransfer(Request::create('/', 'POST', [
+            'destinationReference' => $user->phone,
+            'amount' => $winner->prize_amount,
+            'recipientName' => $user->name,
+            'description' => self::leaderboardPrizeDescription($winner),
+        ]));
+
+        if ($status === true) {
+            $winner->update(['kopokopo_reference' => $this->locationId($data['location'] ?? '')]);
+        }
+
+        return [$status === true, $message, $data];
+    }
+
+    /**
+     * "Black Gallery November leaderboard prize (#2)"
+     */
+    public static function leaderboardPrizeDescription(LeaderboardChallengeWinner $winner): string
+    {
+        return "Black Gallery {$winner->month->format('F')} leaderboard prize (#{$winner->position})";
     }
 
     /**

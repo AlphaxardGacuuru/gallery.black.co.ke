@@ -9,6 +9,7 @@ use App\Http\Services\PhotoCompetitionService;
 use App\Http\Services\PhotoPurchaseService;
 use App\Models\Photo;
 use App\Models\PhotoCompetition;
+use App\Services\LeaderboardChallengeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -74,7 +75,8 @@ class PhotoCompetitionController extends Controller
     /**
      * Users who have posted, ranked by how often they placed 1st, then 2nd,
      * etc. With ?by=spend, users who have paid for something, ranked by how
-     * much.
+     * much. The placements leaderboard also carries the monthly prizes its
+     * top places win when the month ends (see LeaderboardChallengeService).
      */
     public function leaderboard(Request $request): JsonResponse
     {
@@ -93,6 +95,10 @@ class PhotoCompetitionController extends Controller
             'meta' => [
                 'current_page' => $users->currentPage(),
                 'last_page' => $users->lastPage(),
+                ...$by === 'placements' ? [
+                    'prizeTiers' => LeaderboardChallengeService::prizeTiers(),
+                    'monthEndsAt' => now()->endOfMonth()->toIso8601String(),
+                ] : [],
             ],
         ]);
     }

@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AdminAiUsageController;
 use App\Http\Controllers\Admin\AdminCommunicationController;
 use App\Http\Controllers\Admin\AdminAnalyticsController;
 use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminLeaderboardChallengeController;
 use App\Http\Controllers\Admin\AdminNoticeController;
 use App\Http\Controllers\Admin\AdminPhotoCompetitionController;
 use App\Http\Controllers\Admin\AdminPhotoLikeController;
@@ -158,6 +159,9 @@ Route::middleware(['auth:sanctum', 'admin'])
         Route::put('photo-competitions/active', [AdminPhotoCompetitionController::class, 'updateActive'])->name('photo-competitions.update-active');
         Route::post('photo-competition-winners/{winner}/pay', [AdminPhotoCompetitionController::class, 'payWinner'])->name('photo-competition-winners.pay');
         Route::post('photo-competitions/{competition}/pay-winners', [AdminPhotoCompetitionController::class, 'payWinners'])->name('photo-competitions.pay-winners');
+        Route::get('leaderboard-challenge', [AdminLeaderboardChallengeController::class, 'index'])->name('leaderboard-challenge.index');
+        Route::put('leaderboard-challenge/prize-tiers', [AdminLeaderboardChallengeController::class, 'updatePrizeTiers'])->name('leaderboard-challenge.prize-tiers');
+        Route::post('leaderboard-challenge-winners/{winner}/pay', [AdminLeaderboardChallengeController::class, 'pay'])->name('leaderboard-challenge-winners.pay');
         Route::post('photo-competitions/{competition}/load-wallet', [AdminPhotoCompetitionController::class, 'loadWallet'])->name('photo-competitions.load-wallet');
         Route::get('photo-purchases', [AdminPhotoPurchaseController::class, 'index'])->name('photo-purchases.index');
         Route::put('photo-purchases/settings', [AdminPhotoPurchaseController::class, 'updateSettings'])->name('photo-purchases.settings');

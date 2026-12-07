@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\KopokopoTransfer;
 use App\Models\Photo;
 use App\Models\PhotoCompetition;
+use App\Models\LeaderboardChallengeWinner;
 use App\Models\PhotoCompetitionWinner;
 use App\Models\PhotoLike;
 use App\Models\PhotoPurchase;
@@ -76,7 +77,10 @@ class AdminDashboardController extends Controller
         $prizes = (int) PhotoCompetitionWinner::query()
             ->whereNotNull('prize_paid_at')
             ->whereHas('user', fn($query) => $query->real())
-            ->sum('prize_amount');
+            ->sum('prize_amount')
+            + (int) LeaderboardChallengeWinner::query()
+                ->whereNotNull('prize_paid_at')
+                ->sum('prize_amount');
 
         $referralRewards = (int) round(
             (float) Referral::query()->whereNotNull('paid_at')->sum('amount_paid')
@@ -124,6 +128,7 @@ class AdminDashboardController extends Controller
         $linkedReferences = PhotoCompetitionWinner::query()
             ->whereNotNull('kopokopo_reference')
             ->pluck('kopokopo_reference')
+            ->merge(LeaderboardChallengeWinner::query()->whereNotNull('kopokopo_reference')->pluck('kopokopo_reference'))
             ->merge(Referral::query()->whereNotNull('kopokopo_reference')->pluck('kopokopo_reference'))
             ->merge(Referral::query()->whereNotNull('photo_bonus_reference')->pluck('photo_bonus_reference'))
             ->merge(PhotoPurchase::query()->whereNotNull('payout_reference')->pluck('payout_reference'))

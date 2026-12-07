@@ -4,6 +4,7 @@ namespace App\Ai;
 
 use App\Models\Photo;
 use App\Models\PhotoCompetition;
+use App\Models\LeaderboardChallengeWinner;
 use App\Models\PhotoCompetitionWinner;
 use App\Models\PhotoPurchase;
 use App\Models\PhotoSlotPurchase;
@@ -32,6 +33,7 @@ class SupportUserContext
             $this->photosBought(),
             $this->photosSold(),
             $this->wins(),
+            $this->leaderboardWins(),
             $this->referrals(),
         ]));
     }
@@ -151,6 +153,27 @@ class SupportUserContext
             $wins->map(fn (PhotoCompetitionWinner $win) => sprintf(
                 '%s: position %d, prize KES %d, %s',
                 $this->date($win->created_at),
+                $win->position,
+                $win->prize_amount,
+                $win->prize_paid_at
+                    ? 'paid to M-Pesa '.$this->date($win->prize_paid_at)
+                    : 'not paid yet',
+            ))->all(),
+        );
+    }
+
+    private function leaderboardWins(): ?string
+    {
+        $wins = LeaderboardChallengeWinner::where('user_id', $this->user->id)
+            ->latest('month')
+            ->limit(self::RECENT)
+            ->get();
+
+        return $this->section(
+            'Monthly leaderboard challenge wins',
+            $wins->map(fn (LeaderboardChallengeWinner $win) => sprintf(
+                '%s: position %d on the leaderboard, prize KES %d, %s',
+                $win->month->format('F Y'),
                 $win->position,
                 $win->prize_amount,
                 $win->prize_paid_at

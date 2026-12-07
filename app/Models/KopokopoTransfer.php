@@ -136,6 +136,9 @@ class KopokopoTransfer extends Model
                 PhotoCompetitionWinner::query()
                     ->whereNotNull('kopokopo_reference')
                     ->select('kopokopo_reference'),
+                LeaderboardChallengeWinner::query()
+                    ->whereNotNull('kopokopo_reference')
+                    ->select('kopokopo_reference'),
             ],
             self::TYPE_REFERRALS => [
                 Referral::query()
