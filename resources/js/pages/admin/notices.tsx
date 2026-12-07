@@ -643,14 +643,11 @@ export default function AdminNotices() {
 			<Head title="Notices" />
 
 			<div className="space-y-6">
-				<div className="flex items-start justify-between gap-4">
-					<Heading
-						variant="small"
-						title="Notices"
-						description="Pop-ups shown to users in the app: ads, announcements and the referral push"
-					/>
-					{data && <NoticeFormDialog options={data} />}
-				</div>
+				<Heading
+					variant="small"
+					title="Notices"
+					description="Pop-ups shown to users in the app: ads, announcements and the referral push"
+				/>
 
 				{isLoading || !data ? (
 					<div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -685,8 +682,9 @@ export default function AdminNotices() {
 						<LimitsSettings limits={data.limits} />
 
 						<Card className="overflow-hidden">
-							<CardHeader className="pb-4">
+							<CardHeader className="flex flex-row items-center justify-between gap-4 pb-4">
 								<CardTitle>All notices</CardTitle>
+								<NoticeFormDialog options={data} />
 							</CardHeader>
 							<CardContent>
 								<DataTable
