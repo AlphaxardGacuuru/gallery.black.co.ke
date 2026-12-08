@@ -5,27 +5,41 @@ import {
 	Trophy,
 	UserPlus,
 	Users,
+	X,
 } from "lucide-react"
 import { useState } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
 import Heading from "@/components/heading"
 import AdminStatCard from "@/components/admin/AdminStatCard"
 import { AvatarPreviewDialog } from "@/components/avatar-preview-dialog"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DataTable } from "@/components/ui/data-table"
 import { Input } from "@/components/ui/input"
+import { SelectField, SelectItem } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Head } from "@/lib/spa"
 import toast from "@/lib/toast"
 import {
 	type AdminReferral,
 	type AdminReferralLeaderboardEntry,
+	type AdminReferralSearch,
 	useAdminReferrals,
 	useAdminRecentReferrals,
 	usePayReferrer,
 	useUpdateReferralSettings,
 } from "@/queries/admin"
+
+type YesNo = AdminReferralSearch["flagged"]
+
+const EMPTY_SEARCH: AdminReferralSearch = {
+	referrer: "",
+	referred: "",
+	flagged: "",
+	rewardPaid: "",
+	photoBonusPaid: "",
+}
 
 function initials(name?: string | null): string {
 	return (name?.trim() || "?").slice(0, 2).toUpperCase()
@@ -48,7 +62,14 @@ function referralColumns(startIndex: number): ColumnDef<AdminReferral>[] {
 		{
 			accessorKey: "referredName",
 			header: "New user",
-			cell: ({ row }) => row.original.referredName ?? "—",
+			cell: ({ row }) => (
+				<span className="flex items-center gap-1.5">
+					{row.original.referredName ?? "—"}
+					{row.original.referredFlagged && (
+						<Badge variant="destructive">Flagged</Badge>
+					)}
+				</span>
+			),
 		},
 		{
 			accessorKey: "createdAt",
@@ -69,8 +90,8 @@ function referralColumns(startIndex: number): ColumnDef<AdminReferral>[] {
 				),
 		},
 		{
-			id: "photo bonus",
-			header: "Photo bonus",
+			id: "photo bonus paid",
+			header: "Photo bonus paid",
 			enableSorting: false,
 			cell: ({ row }) =>
 				row.original.photoBonusPaidAt ? (
@@ -271,15 +292,18 @@ export default function AdminReferrals() {
 	const { data, isLoading } = useAdminReferrals()
 	const [page, setPage] = useState(1)
 	const [perPage, setPerPage] = useState(20)
-	const [search, setSearch] = useState({ referrer: "", referred: "" })
+	const [search, setSearch] = useState<AdminReferralSearch>(EMPTY_SEARCH)
 	const { data: recent } = useAdminRecentReferrals(page, perPage, search)
 
-	function updateSearch(field: keyof typeof search, value: string) {
+	function updateSearch<Field extends keyof AdminReferralSearch>(
+		field: Field,
+		value: AdminReferralSearch[Field]
+	) {
 		setSearch((current) => ({ ...current, [field]: value }))
 		setPage(1)
 	}
 
-	const isSearching = search.referrer !== "" || search.referred !== ""
+	const isSearching = Object.values(search).some((value) => value !== "")
 
 	return (
 		<>
@@ -376,6 +400,57 @@ export default function AdminReferrals() {
 								}
 							/>
 							{/* Referred User End */}
+						</div>
+						<div className="flex flex-wrap items-end gap-2">
+							{/* Flagged Start */}
+							<SelectField
+								label="Flagged"
+								containerClassName="w-40"
+								value={search.flagged}
+								onValueChange={(value) =>
+									updateSearch("flagged", value as YesNo)
+								}>
+								<SelectItem value="yes">Flagged</SelectItem>
+								<SelectItem value="no">Not flagged</SelectItem>
+							</SelectField>
+							{/* Flagged End */}
+							{/* Reward Paid Start */}
+							<SelectField
+								label="Reward paid"
+								containerClassName="w-40"
+								value={search.rewardPaid}
+								onValueChange={(value) =>
+									updateSearch("rewardPaid", value as YesNo)
+								}>
+								<SelectItem value="yes">Paid</SelectItem>
+								<SelectItem value="no">Not paid</SelectItem>
+							</SelectField>
+							{/* Reward Paid End */}
+							{/* Photo Bonus Paid Start */}
+							<SelectField
+								label="Photo bonus paid"
+								containerClassName="w-40"
+								value={search.photoBonusPaid}
+								onValueChange={(value) =>
+									updateSearch("photoBonusPaid", value as YesNo)
+								}>
+								<SelectItem value="yes">Paid</SelectItem>
+								<SelectItem value="no">Not paid</SelectItem>
+							</SelectField>
+							{/* Photo Bonus Paid End */}
+							{isSearching && (
+								<Button
+									variant="ghost"
+									size="sm"
+									className="gap-1"
+									onClick={() => {
+										setSearch(EMPTY_SEARCH)
+										setPage(1)
+									}}>
+									<X className="size-3.5" />
+									Clear
+								</Button>
+							)}
 						</div>
 					</CardHeader>
 					<CardContent>

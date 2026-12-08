@@ -857,6 +857,7 @@ export type AdminReferral = {
 	id: string
 	referrerName: string | null
 	referredName: string | null
+	referredFlagged: boolean
 	createdAt: string
 	amountPaid: number | null
 	paidAt: string | null
@@ -871,15 +872,25 @@ type AdminRecentReferralsResponse = {
 }
 
 /** Each search matches the user's name or email; empty ones are left out. */
+/** The yes/no filters are "" for either. */
 export type AdminReferralSearch = {
 	referrer: string
 	referred: string
+	flagged: "" | "yes" | "no"
+	rewardPaid: "" | "yes" | "no"
+	photoBonusPaid: "" | "yes" | "no"
 }
 
 export function useAdminRecentReferrals(
 	page = 1,
 	perPage = 20,
-	search: AdminReferralSearch = { referrer: "", referred: "" }
+	search: AdminReferralSearch = {
+		referrer: "",
+		referred: "",
+		flagged: "",
+		rewardPaid: "",
+		photoBonusPaid: "",
+	}
 ) {
 	return useQuery({
 		queryKey: ["admin", "referrals", "recent", page, perPage, search],
@@ -890,6 +901,11 @@ export function useAdminRecentReferrals(
 					per_page: perPage,
 					...(search.referrer ? { referrer: search.referrer } : {}),
 					...(search.referred ? { referred: search.referred } : {}),
+					...(search.flagged ? { flagged: search.flagged } : {}),
+					...(search.rewardPaid ? { reward_paid: search.rewardPaid } : {}),
+					...(search.photoBonusPaid
+						? { photo_bonus_paid: search.photoBonusPaid }
+						: {}),
 				},
 			}).then((res) => res.data),
 		placeholderData: keepPreviousData,

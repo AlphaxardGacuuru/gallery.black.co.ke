@@ -543,6 +543,58 @@ class AdminReferralControllerTest extends TestCase
             ->assertJsonPath('data.0.referredName', 'Brian Kiprop');
     }
 
+    public function test_admin_can_filter_referrals_by_flagged_reward_paid_and_photo_bonus_paid(): void
+    {
+        $admin = User::factory()
+            ->create(['email' => config('admin.email')]);
+        $referrer = User::factory()
+            ->create();
+        $referral = fn (array $user, array $attributes = []) => Referral::query()
+            ->create([
+                'referrer_id' => $referrer->id,
+                'referred_id' => User::factory()->create($user)->id,
+                ...$attributes,
+            ]);
+
+        $referral(['name' => 'Flagged Fiona', 'flag' => ['at' => now()]]);
+        $referral(['name' => 'Rewarded Ruth'], ['paid_at' => now(), 'amount_paid' => 50]);
+        $referral(['name' => 'Bonus Ben'], ['photo_bonus_paid_at' => now(), 'photo_bonus_amount' => 50]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/referrals/recent?flagged=yes')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.referredName', 'Flagged Fiona')
+            ->assertJsonPath('data.0.referredFlagged', true);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/referrals/recent?flagged=no')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/referrals/recent?reward_paid=yes')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.referredName', 'Rewarded Ruth');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/referrals/recent?photo_bonus_paid=yes')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.referredName', 'Bonus Ben');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/referrals/recent?reward_paid=no&photo_bonus_paid=no')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.referredName', 'Flagged Fiona');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/admin/referrals/recent?flagged=maybe')
+            ->assertUnprocessable();
+    }
+
     public function test_users_see_what_their_referrals_have_paid_and_still_owe_them(): void
     {
         $this->setThresholdAndReward(2, 100);

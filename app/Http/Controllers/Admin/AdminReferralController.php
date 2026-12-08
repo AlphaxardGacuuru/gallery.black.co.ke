@@ -74,6 +74,9 @@ class AdminReferralController extends Controller
         $request->validate([
             'referrer' => ['nullable', 'string', 'max:255'],
             'referred' => ['nullable', 'string', 'max:255'],
+            'flagged' => ['nullable', 'in:yes,no'],
+            'reward_paid' => ['nullable', 'in:yes,no'],
+            'photo_bonus_paid' => ['nullable', 'in:yes,no'],
         ]);
 
         $referrals = Referral::query()
@@ -84,6 +87,17 @@ class AdminReferralController extends Controller
             ->when($request->filled('referred'), function (Builder $query) use ($request) {
                 $query->whereHas('referred', fn (Builder $user) => $user->search($request->input('referred')));
             })
+            ->when($request->filled('flagged'), function (Builder $query) use ($request) {
+                $query->whereHas('referred', fn (Builder $user) => $request->input('flagged') === 'yes'
+                    ? $user->flagged()
+                    : $user->unflagged());
+            })
+            ->when($request->filled('reward_paid'), fn (Builder $query) => $request->input('reward_paid') === 'yes'
+                ? $query->whereNotNull('paid_at')
+                : $query->whereNull('paid_at'))
+            ->when($request->filled('photo_bonus_paid'), fn (Builder $query) => $request->input('photo_bonus_paid') === 'yes'
+                ? $query->whereNotNull('photo_bonus_paid_at')
+                : $query->whereNull('photo_bonus_paid_at'))
             ->withReferredHasPosted()
             ->latest('created_at')
             ->paginate($request->integer('per_page', 20));
@@ -95,6 +109,7 @@ class AdminReferralController extends Controller
                     'id' => $referral->id,
                     'referrerName' => $referral->referrer?->name,
                     'referredName' => $referral->referred?->name,
+                    'referredFlagged' => $referral->referred?->flag !== null,
                     'createdAt' => $referral->created_at,
                     'amountPaid' => $referral->amount_paid,
                     'paidAt' => $referral->paid_at,
