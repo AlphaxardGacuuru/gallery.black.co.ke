@@ -414,6 +414,7 @@ export type AdminPhotoSlotPurchase = {
 	type: "extra_entry" | "extra_photo"
 	amount: number
 	status: "pending" | "paid" | "failed"
+	failureReason: string | null
 	createdAt: string
 	paidAt: string | null
 }

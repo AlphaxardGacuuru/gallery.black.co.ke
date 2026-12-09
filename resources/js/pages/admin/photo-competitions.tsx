@@ -1033,7 +1033,14 @@ function SlotPurchasesTable() {
 			accessorKey: "status",
 			header: "Status",
 			cell: ({ row }) => (
-				<SlotPurchaseStatusBadge status={row.original.status} />
+				<div className="space-y-1">
+					<SlotPurchaseStatusBadge status={row.original.status} />
+					{row.original.status === "failed" && (
+						<p className="max-w-56 text-xs text-muted-foreground">
+							{row.original.failureReason ?? "No reason recorded"}
+						</p>
+					)}
+				</div>
 			),
 		},
 		{

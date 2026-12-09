@@ -131,6 +131,10 @@ class AdminPhotoCompetitionController extends Controller
                 'type' => $purchase->type,
                 'amount' => $purchase->amount,
                 'status' => $purchase->status,
+                // M-Pesa's own words for why the payment didn't go through
+                // (e.g. "Request Cancelled by user."), null when it hasn't
+                // failed or the reason wasn't recorded.
+                'failureReason' => $purchase->failure_reason,
                 'createdAt' => $purchase->created_at,
                 'paidAt' => $purchase->paid_at,
             ])->values(),
