@@ -138,7 +138,7 @@ class PhotoService extends Service
 				]);
 			}
 
-			$photo = DB::transaction(function () use ($ids, $temporaryUploads, $competition, $request, $data) {
+			$photo = DB::transaction(function () use ($ids, $temporaryUploads, $competition, $request, $data, $submittedCount) {
 				$coverUpload = $temporaryUploads[$ids[0]];
 				$coverPath = $this->moveTemporaryUpload($coverUpload);
 				[$width, $height] = $this->imageDimensions($coverPath);
@@ -149,6 +149,9 @@ class PhotoService extends Service
 					'disk' => 'public',
 					'path' => $coverPath,
 					'caption' => $data['caption'] ?? null,
+					// Only a paid extra entry gets past the slot check above
+					// once the free one is used.
+					'is_extra_entry' => $submittedCount > 0,
 					'width' => $width,
 					'height' => $height,
 				]);

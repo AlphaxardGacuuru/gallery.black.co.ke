@@ -32,6 +32,7 @@ class Photo extends Model
         'path',
         'thumbnail_path',
         'caption',
+        'is_extra_entry',
         'unsplash_id',
         'width',
         'height',
@@ -42,6 +43,7 @@ class Photo extends Model
         'width' => 'integer',
         'height' => 'integer',
         'likes_count' => 'integer',
+        'is_extra_entry' => 'boolean',
     ];
 
     public function competition(): BelongsTo
@@ -137,6 +139,23 @@ class Photo extends Model
             && $this->user !== null
             && ! $this->user->is_seed
             && $this->competition?->status === PhotoCompetition::STATUS_ENDED;
+    }
+
+    /**
+     * What the entrant paid for on this entry, for the Compete page badge:
+     * a second entry, extra photos on it, or nothing. A real person's
+     * extra photos always come from paid slots (see maxImagesFor()); seed
+     * entries are left out since nobody paid for them.
+     */
+    public function paidBoost(): ?string
+    {
+        if ($this->is_extra_entry) {
+            return PhotoSlotPurchase::TYPE_EXTRA_ENTRY;
+        }
+
+        return $this->unsplash_id === null && $this->relationLoaded('images') && $this->images->isNotEmpty()
+            ? PhotoSlotPurchase::TYPE_EXTRA_PHOTO
+            : null;
     }
 
     /**

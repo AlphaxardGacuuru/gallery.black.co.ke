@@ -22,6 +22,8 @@ export type Photo = {
 	images: PhotoImage[]
 	likesCount: number
 	isLikedByViewer: boolean
+	/** What the entrant paid for on this entry, shown as a badge. */
+	paidBoost: "extra_entry" | "extra_photo" | null
 	isWinner: boolean
 	position: number | null
 	/** Whether this photo can be sold at all (an ended competition's entry

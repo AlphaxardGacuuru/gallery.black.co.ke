@@ -102,14 +102,19 @@ class PhotoControllerTest extends TestCase
         $this->actingAs($user)->postJson('/api/photos', [
             'temporaryUploadIds' => [$this->temporaryUpload()->id],
             'caption' => 'First entry',
-        ])->assertCreated();
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.paidBoost', null);
 
         $this->actingAs($user)->postJson('/api/photos', [
             'temporaryUploadIds' => [$this->temporaryUpload()->id],
             'caption' => 'Second entry',
-        ])->assertCreated();
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.paidBoost', PhotoSlotPurchase::TYPE_EXTRA_ENTRY);
 
         $this->assertSame(2, $competition->photos()->where('user_id', $user->id)->count());
+        $this->assertSame(1, $competition->photos()->where('is_extra_entry', true)->count());
     }
 
     public function test_third_submission_fails_even_with_a_paid_extra_slot(): void
@@ -191,7 +196,9 @@ class PhotoControllerTest extends TestCase
         Queue::assertPushed(GeneratePhotoThumbnailJob::class, 1);
         Queue::assertPushed(GeneratePhotoImageThumbnailJob::class, 2);
 
-        $response->assertJsonCount(2, 'data.images');
+        $response
+            ->assertJsonCount(2, 'data.images')
+            ->assertJsonPath('data.paidBoost', PhotoSlotPurchase::TYPE_EXTRA_PHOTO);
     }
 
     public function test_a_paid_extra_photo_purchase_does_not_grant_a_second_entry(): void

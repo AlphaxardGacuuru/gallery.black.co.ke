@@ -8,6 +8,7 @@ import {
 	Trash2,
 	Trophy,
 	Users,
+	Zap,
 } from "lucide-react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
@@ -35,6 +36,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
 	Sheet,
 	SheetContent,
@@ -54,6 +56,59 @@ import {
 	useLikePhoto,
 	useToggleBookmark,
 } from "@/queries/photos"
+
+const PAID_BOOSTS: Record<
+	NonNullable<Photo["paidBoost"]>,
+	{ label: string; description: string }
+> = {
+	extra_entry: {
+		label: "Extra entry",
+		description:
+			"This is a second entry, bought for a better shot at winning this week. Want one too? Buy an extra entry from the Submit button.",
+	},
+	extra_photo: {
+		label: "Extra photos",
+		description:
+			"This entry has extra photos, bought to show off more of the shot. You can add more photos to yours from the Submit button.",
+	},
+}
+
+/**
+ * The amber zap on an entry someone paid for, so paid entries stand out.
+ * It sits inside the photo's link, so tapping it opens the explanation
+ * without opening the photo.
+ */
+function PaidBoostBadge({ boost }: { boost: NonNullable<Photo["paidBoost"]> }) {
+	const { label, description } = PAID_BOOSTS[boost]
+
+	return (
+		<Popover>
+			<PopoverTrigger asChild>
+				<button
+					type="button"
+					aria-label={label}
+					onClick={(event) => {
+						event.preventDefault()
+						event.stopPropagation()
+					}}
+					className="absolute right-2 top-2 flex cursor-pointer items-center gap-1 rounded-full bg-amber-400 px-2 py-1 text-xs font-semibold text-amber-950 shadow">
+					<Zap className="size-3.5 fill-current" />
+					{label}
+				</button>
+			</PopoverTrigger>
+			<PopoverContent
+				align="end"
+				className="w-64 text-sm"
+				onClick={(event) => event.stopPropagation()}>
+				<p className="flex items-center gap-1.5 font-medium">
+					<Zap className="size-4 fill-amber-400 text-amber-500" />
+					{label}
+				</p>
+				<p className="mt-1 text-muted-foreground">{description}</p>
+			</PopoverContent>
+		</Popover>
+	)
+}
 
 type Props = {
 	photo: Photo
@@ -250,6 +305,7 @@ export function PhotoCard({
 					</div>
 				)
 			)}
+			{photo.paidBoost && <PaidBoostBadge boost={photo.paidBoost} />}
 		</>
 	)
 

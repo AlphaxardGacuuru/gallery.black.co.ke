@@ -35,6 +35,7 @@ class PhotoResource extends JsonResource
 			),
 			'likesCount' => $this->likes_count,
 			'isLikedByViewer' => (bool) ($this->is_liked_by_viewer ?? false),
+			'paidBoost' => $this->paidBoost(),
 			'isWinner' => (bool) ($this->is_winner ?? false),
 			'position' => $this->position !== null ? (int) $this->position : null,
 			'isSellable' => $this->isSellable(),
