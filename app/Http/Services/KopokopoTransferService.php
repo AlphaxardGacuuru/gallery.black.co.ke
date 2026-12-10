@@ -4,6 +4,7 @@ namespace App\Http\Services;
 
 use App\Events\KopokopoTransferRecordedEvent;
 use App\Http\Resources\KopokopoTransferResource;
+use App\Jobs\SendKopokopoTransferJob;
 use App\Models\KopokopoTransfer;
 use App\Models\PhotoCompetition;
 use App\Models\LeaderboardChallengeWinner;
@@ -12,12 +13,14 @@ use App\Models\PhotoPurchase;
 use App\Models\Referral;
 use App\Models\User;
 use Carbon\Carbon;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Kopokopo\SDK\K2;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 class KopokopoTransferService extends Service
 {
@@ -26,6 +29,12 @@ class KopokopoTransferService extends Service
      * wallet needs this much extra per transfer.
      */
     public const TRANSFER_FEE = 50;
+
+    /**
+     * Starts the placeholder reference a payout carries while its transfer
+     * waits in the queue (see queueTransfer()).
+     */
+    public const QUEUED_REFERENCE_PREFIX = 'queued-';
 
     /*
      * Show All Transfers, or only those that paid one kind of payout
@@ -165,7 +174,7 @@ class KopokopoTransferService extends Service
         $transfer->kopokopo_location = $location;
 
         if (! $transfer->exists) {
-            $transfer->user_id = $this->id;
+            $transfer->user_id = $request->input('userId', $this->id);
             $transfer->kopokopo_created_at = Carbon::now()->toIso8601String();
             $transfer->amount = $request->input('amount');
             $transfer->recipient_name = $request->input('recipientName');
@@ -173,7 +182,7 @@ class KopokopoTransferService extends Service
             $transfer->currency = 'KES';
             $transfer->status = 'Scheduled';
             $transfer->metadata = [
-                'userId' => $this->id,
+                'userId' => $request->input('userId', $this->id),
                 'notes' => 'Transfer at ' . Carbon::now(),
             ];
         }
@@ -246,6 +255,98 @@ class KopokopoTransferService extends Service
     }
 
     /**
+     * Send a transfer from the queue, so the request doesn't wait on
+     * Kopokopo. $mark gets a placeholder reference to put on whatever the
+     * transfer pays for, which blocks a second payout straight away (the
+     * "already in progress" checks below), and SendKopokopoTransferJob
+     * swaps it for Kopokopo's reference, or clears it if the transfer is
+     * rejected. $announce tells the recipient once Kopokopo accepts it.
+     *
+     * @param  array{destinationReference: string, amount: int|float, recipientName: string, description?: string}  $transfer
+     * @return array{0: bool, 1: string, 2: string}
+     */
+    public function queueTransfer(array $transfer, ?Closure $mark = null, bool $announce = false): array
+    {
+        $placeholder = self::QUEUED_REFERENCE_PREFIX . Str::uuid();
+        $job = new SendKopokopoTransferJob([...$transfer, 'userId' => $this->id], $placeholder, $announce);
+
+        if ($mark) {
+            $mark($placeholder);
+        }
+
+        // A queue that can't take the job would otherwise leave the payout
+        // stuck "in progress".
+        try {
+            dispatch($job);
+        } catch (Throwable $exception) {
+            self::releaseReference($placeholder);
+
+            throw $exception;
+        }
+
+        return [true, 'Transfer queued, awaiting confirmation from Kopokopo', $placeholder];
+    }
+
+    /**
+     * Kopokopo accepted a queued transfer: move its payouts from the
+     * placeholder to Kopokopo's reference, which the webhook then confirms.
+     */
+    public static function recordQueuedTransfer(string $placeholder, ?string $reference): void
+    {
+        PhotoCompetitionWinner::query()
+            ->where('kopokopo_reference', $placeholder)
+            ->update(['kopokopo_reference' => $reference]);
+
+        LeaderboardChallengeWinner::query()
+            ->where('kopokopo_reference', $placeholder)
+            ->update(['kopokopo_reference' => $reference]);
+
+        Referral::query()
+            ->where('kopokopo_reference', $placeholder)
+            ->update(['kopokopo_reference' => $reference]);
+
+        Referral::query()
+            ->where('photo_bonus_reference', $placeholder)
+            ->update(['photo_bonus_reference' => $reference]);
+
+        PhotoPurchase::query()
+            ->where('payout_reference', $placeholder)
+            ->update(['payout_reference' => $reference]);
+    }
+
+    /**
+     * A transfer was rejected (before sending, or by Kopokopo's webhook):
+     * clear the payouts it covered so they can be paid again.
+     */
+    public static function releaseReference(string $reference): void
+    {
+        PhotoCompetitionWinner::query()
+            ->where('kopokopo_reference', $reference)
+            ->whereNull('prize_paid_at')
+            ->update(['kopokopo_reference' => null]);
+
+        LeaderboardChallengeWinner::query()
+            ->where('kopokopo_reference', $reference)
+            ->whereNull('prize_paid_at')
+            ->update(['kopokopo_reference' => null]);
+
+        Referral::query()
+            ->where('kopokopo_reference', $reference)
+            ->whereNull('paid_at')
+            ->update(['kopokopo_reference' => null, 'amount_paid' => null]);
+
+        Referral::query()
+            ->where('photo_bonus_reference', $reference)
+            ->whereNull('photo_bonus_paid_at')
+            ->update(['photo_bonus_reference' => null, 'photo_bonus_amount' => null]);
+
+        PhotoPurchase::query()
+            ->where('payout_reference', $reference)
+            ->whereNull('payout_paid_at')
+            ->update(['payout_reference' => null]);
+    }
+
+    /**
      * Send money (M-Pesa mobile wallet) via Kopokopo's SendMoneyService.
      * The recipient's phone number is normalized to Kopokopo's expected
      * "254XXXXXXXXX" format before the request is built.
@@ -282,7 +383,7 @@ class KopokopoTransferService extends Service
             ],
             'currency' => 'KES',
             'metadata' => [
-                'userId' => $this->id,
+                'userId' => $request->input('userId', $this->id),
                 'notes' => 'Transfer at ' . Carbon::now(),
             ],
             'callbackUrl' => url('/api/kopokopo-transfers'),
@@ -403,22 +504,17 @@ class KopokopoTransferService extends Service
             return [false, $user->name . ' has no M-Pesa phone number on file', null];
         }
 
-        $request = Request::create('/', 'POST', [
-            'destinationReference' => $user->phone,
-            'amount' => $winners->sum('prize_amount'),
-            'recipientName' => $user->name,
-            'description' => self::prizeDescription($winners),
-        ]);
-
-        [$status, $message, $data] = $this->initiateTransfer($request);
-
-        if ($status === true) {
-            PhotoCompetitionWinner::query()
+        return $this->queueTransfer(
+            [
+                'destinationReference' => $user->phone,
+                'amount' => $winners->sum('prize_amount'),
+                'recipientName' => $user->name,
+                'description' => self::prizeDescription($winners),
+            ],
+            fn(string $reference) => PhotoCompetitionWinner::query()
                 ->whereKey($winners->pluck('id'))
-                ->update(['kopokopo_reference' => $this->locationId($data['location'] ?? '')]);
-        }
-
-        return [$status === true, $message, $data];
+                ->update(['kopokopo_reference' => $reference]),
+        );
     }
 
     /**
@@ -461,18 +557,15 @@ class KopokopoTransferService extends Service
      */
     private function sendLeaderboardPrize(LeaderboardChallengeWinner $winner, User $user): array
     {
-        [$status, $message, $data] = $this->initiateTransfer(Request::create('/', 'POST', [
-            'destinationReference' => $user->phone,
-            'amount' => $winner->prize_amount,
-            'recipientName' => $user->name,
-            'description' => self::leaderboardPrizeDescription($winner),
-        ]));
-
-        if ($status === true) {
-            $winner->update(['kopokopo_reference' => $this->locationId($data['location'] ?? '')]);
-        }
-
-        return [$status === true, $message, $data];
+        return $this->queueTransfer(
+            [
+                'destinationReference' => $user->phone,
+                'amount' => $winner->prize_amount,
+                'recipientName' => $user->name,
+                'description' => self::leaderboardPrizeDescription($winner),
+            ],
+            fn(string $reference) => $winner->update(['kopokopo_reference' => $reference]),
+        );
     }
 
     /**
@@ -523,20 +616,15 @@ class KopokopoTransferService extends Service
             return [false, $seller->name . ' has no M-Pesa phone number on file', null];
         }
 
-        $request = Request::create('/', 'POST', [
-            'destinationReference' => $seller->phone,
-            'amount' => $purchase->seller_amount,
-            'recipientName' => $seller->name,
-            'description' => 'Black Gallery photo sale',
-        ]);
-
-        [$status, $message, $data] = $this->initiateTransfer($request);
-
-        if ($status === true) {
-            $purchase->update(['payout_reference' => $this->locationId($data['location'] ?? '')]);
-        }
-
-        return [$status === true, $message, $data];
+        return $this->queueTransfer(
+            [
+                'destinationReference' => $seller->phone,
+                'amount' => $purchase->seller_amount,
+                'recipientName' => $seller->name,
+                'description' => 'Black Gallery photo sale',
+            ],
+            fn(string $reference) => $purchase->update(['payout_reference' => $reference]),
+        );
     }
 
     /**
@@ -574,34 +662,29 @@ class KopokopoTransferService extends Service
             return [false, $referrer->name . ' has no M-Pesa phone number on file', null];
         }
 
-        $request = Request::create('/', 'POST', [
-            'destinationReference' => $referrer->phone,
-            'amount' => $totalAmount,
-            'recipientName' => $referrer->name,
-            'description' => 'Black Gallery referral reward',
-        ]);
+        return $this->queueTransfer(
+            [
+                'destinationReference' => $referrer->phone,
+                'amount' => $totalAmount,
+                'recipientName' => $referrer->name,
+                'description' => 'Black Gallery referral reward',
+            ],
+            function (string $reference) use ($referralIds, $photoBonusReferralIds): void {
+                Referral::query()
+                    ->whereIn('id', $referralIds)
+                    ->update([
+                        'amount_paid' => DB::raw('reward_rate'),
+                        'kopokopo_reference' => $reference,
+                    ]);
 
-        [$status, $message, $data] = $this->initiateTransfer($request);
-
-        if ($status === true) {
-            $reference = $this->locationId($data['location'] ?? '');
-
-            Referral::query()
-                ->whereIn('id', $referralIds)
-                ->update([
-                    'amount_paid' => DB::raw('reward_rate'),
-                    'kopokopo_reference' => $reference,
-                ]);
-
-            Referral::query()
-                ->whereIn('id', $photoBonusReferralIds)
-                ->update([
-                    'photo_bonus_amount' => DB::raw('photo_bonus_rate'),
-                    'photo_bonus_reference' => $reference,
-                ]);
-        }
-
-        return [$status === true, $message, $data];
+                Referral::query()
+                    ->whereIn('id', $photoBonusReferralIds)
+                    ->update([
+                        'photo_bonus_amount' => DB::raw('photo_bonus_rate'),
+                        'photo_bonus_reference' => $reference,
+                    ]);
+            },
+        );
     }
 
     /**

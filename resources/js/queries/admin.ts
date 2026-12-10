@@ -1262,6 +1262,49 @@ export function useUpdateSupportTicketStatus(id: string) {
 	)
 }
 
+type SupportDraft =
+	| { status: "pending" }
+	| { status: "drafted"; draft: string }
+	| { status: "failed"; error: string }
+
+/** How often, and for how long, the inbox checks for a queued draft. */
+const SUPPORT_DRAFT_POLL_MS = 2000
+const SUPPORT_DRAFT_GIVE_UP_MS = 120_000
+
+/**
+ * Have the AI draft the team's next reply on a ticket. The draft is
+ * written in a queued job, so this polls for it until it's ready.
+ */
+export function useDraftSupportReply(id: string) {
+	return useMutation({
+		mutationFn: async () => {
+			const draftId = await Axios.post<{ data: { id: string } }>(
+				`api/admin/support-tickets/${id}/drafts`
+			).then((res) => res.data.data.id)
+
+			const giveUpAt = Date.now() + SUPPORT_DRAFT_GIVE_UP_MS
+
+			while (Date.now() < giveUpAt) {
+				await new Promise((resolve) => setTimeout(resolve, SUPPORT_DRAFT_POLL_MS))
+
+				const result = await Axios.get<{ data: SupportDraft }>(
+					`api/admin/support-tickets/drafts/${draftId}`
+				).then((res) => res.data.data)
+
+				if (result.status === "drafted") {
+					return result.draft
+				}
+
+				if (result.status === "failed") {
+					throw new Error(result.error)
+				}
+			}
+
+			throw new Error("The draft is taking too long. Try again.")
+		},
+	})
+}
+
 export type AiUsageTotals = {
 	requests: number
 	supportReplies: number
@@ -1360,21 +1403,52 @@ export type AnalyticsChatMessage = {
 	toolCalls?: { name: string; arguments: Record<string, unknown> }[]
 }
 
+type AnalyticsAnswer =
+	| { status: "pending" }
+	| {
+			status: "answered"
+			answer: string
+			toolCalls: NonNullable<AnalyticsChatMessage["toolCalls"]>
+	  }
+	| { status: "failed"; error: string }
+
+/** How often, and for how long, the page checks for a queued answer. */
+const ANALYTICS_POLL_MS = 2000
+const ANALYTICS_GIVE_UP_MS = 120_000
+
 /**
  * Ask the analytics agent a question. The chat lives in the page, so the
- * whole conversation is sent with the question last.
+ * whole conversation is sent with the question last. The answer is worked
+ * out in a queued job, so this polls for it until it's ready.
  */
 export function useAskAnalytics() {
 	return useMutation({
-		mutationFn: (messages: AnalyticsChatMessage[]) =>
-			Axios.post<{
-				data: {
-					answer: string
-					toolCalls: NonNullable<AnalyticsChatMessage["toolCalls"]>
+		mutationFn: async (messages: AnalyticsChatMessage[]) => {
+			const { id } = await Axios.post<{ data: { id: string } }>(
+				"api/admin/analytics/ask",
+				{ messages: messages.map(({ role, content }) => ({ role, content })) }
+			).then((res) => res.data.data)
+
+			const giveUpAt = Date.now() + ANALYTICS_GIVE_UP_MS
+
+			while (Date.now() < giveUpAt) {
+				await new Promise((resolve) => setTimeout(resolve, ANALYTICS_POLL_MS))
+
+				const result = await Axios.get<{ data: AnalyticsAnswer }>(
+					`api/admin/analytics/answers/${id}`
+				).then((res) => res.data.data)
+
+				if (result.status === "answered") {
+					return { answer: result.answer, toolCalls: result.toolCalls }
 				}
-			}>("api/admin/analytics/ask", {
-				messages: messages.map(({ role, content }) => ({ role, content })),
-			}).then((res) => res.data.data),
+
+				if (result.status === "failed") {
+					throw new Error(result.error)
+				}
+			}
+
+			throw new Error("The assistant is taking too long. Try again.")
+		},
 	})
 }
 

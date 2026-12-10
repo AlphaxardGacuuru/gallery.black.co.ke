@@ -98,7 +98,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('support-tickets/{id}', [SupportTicketController::class, 'show'])->name('support-tickets.show');
     Route::delete('support-tickets/{id}', [SupportTicketController::class, 'destroy'])->name('support-tickets.destroy');
     Route::post('support-tickets/{id}/messages', [SupportTicketController::class, 'storeMessage'])->middleware('throttle:10,1')->name('support-tickets.messages.store');
-    Route::post('support-tickets/{id}/escalate', [SupportTicketController::class, 'escalate'])->name('support-tickets.escalate');
     Route::post('support-tickets/{id}/close', [SupportTicketController::class, 'close'])->name('support-tickets.close');
 
     Route::post('push-subscriptions', [PushSubscriptionController::class, 'store']);
@@ -184,6 +183,7 @@ Route::middleware(['auth:sanctum', 'admin'])
         Route::post('analytics/ask', [AdminAnalyticsController::class, 'ask'])
             ->middleware('throttle:20,1')
             ->name('analytics.ask');
+        Route::get('analytics/answers/{id}', [AdminAnalyticsController::class, 'answer'])->name('analytics.answer');
         Route::get('photos/{photo}/likes', [AdminPhotoLikeController::class, 'index'])->name('photos.likes.index');
         Route::delete('photos/{photo}/likes/flagged', [AdminPhotoLikeController::class, 'destroyFlagged'])->name('photos.likes.destroy-flagged');
         Route::post('photos/{photo}/likes/{user}', [AdminPhotoLikeController::class, 'toggle'])->name('photos.likes.toggle');
@@ -196,6 +196,8 @@ Route::middleware(['auth:sanctum', 'admin'])
         Route::get('support-tickets', [AdminSupportTicketController::class, 'index'])->name('support-tickets.index');
         Route::get('support-tickets/{supportTicket}', [AdminSupportTicketController::class, 'show'])->name('support-tickets.show');
         Route::post('support-tickets/{supportTicket}/messages', [AdminSupportTicketController::class, 'storeMessage'])->name('support-tickets.messages.store');
+        Route::post('support-tickets/{supportTicket}/drafts', [AdminSupportTicketController::class, 'draft'])->name('support-tickets.drafts.store');
+        Route::get('support-tickets/drafts/{id}', [AdminSupportTicketController::class, 'showDraft'])->name('support-tickets.drafts.show');
         Route::put('support-tickets/{supportTicket}/status', [AdminSupportTicketController::class, 'updateStatus'])->name('support-tickets.status');
     });
 

@@ -55,7 +55,9 @@ export default function AdminAnalytics() {
 					? (error.response?.data?.errors?.messages?.[0] ??
 							error.response?.data?.message ??
 							"Couldn't get an answer")
-					: "Couldn't get an answer"
+					: error instanceof Error
+						? error.message
+						: "Couldn't get an answer"
 			)
 
 			throw error

@@ -1,5 +1,11 @@
 import { CheckCheck, SendHorizontal } from "lucide-react"
-import { type FormEvent, type KeyboardEvent, useState } from "react"
+import {
+	type FormEvent,
+	type KeyboardEvent,
+	type ReactNode,
+	useEffect,
+	useState,
+} from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -10,10 +16,12 @@ import type {
 	SupportTicketStatus,
 } from "@/queries/support"
 
+// What the customer sees. The assistant and the team both reply as Black
+// Gallery, so a hand-over to a person doesn't show.
 const AUTHOR_LABELS: Record<SupportMessageAuthor, string> = {
 	user: "You",
-	assistant: "Assistant",
-	agent: "Support team",
+	assistant: "Black Gallery",
+	agent: "Black Gallery",
 }
 
 const STATUS_LABELS: Record<SupportTicketStatus, string> = {
@@ -24,15 +32,42 @@ const STATUS_LABELS: Record<SupportTicketStatus, string> = {
 	closed: "Closed",
 }
 
+const CUSTOMER_STATUS_LABELS: Record<SupportTicketStatus, string> = {
+	open: "Open",
+	needs_agent: "Open",
+	in_progress: "Open",
+	resolved: "Solved",
+	closed: "Closed",
+}
+
 export function supportStatusLabel(status: SupportTicketStatus): string {
 	return STATUS_LABELS[status] ?? status
 }
 
+/**
+ * The ticket's status. `forCustomer` shows only open or finished, since
+ * who's answering is the team's business.
+ */
 export function SupportStatusBadge({
 	status,
+	forCustomer = false,
 }: {
 	status: SupportTicketStatus
+	forCustomer?: boolean
 }) {
+	if (forCustomer) {
+		return (
+			<Badge
+				variant={status === "resolved" || status === "closed" ? "outline" : "secondary"}
+				className={cn(
+					"shrink-0",
+					(status === "resolved" || status === "closed") && "text-muted-foreground"
+				)}>
+				{CUSTOMER_STATUS_LABELS[status] ?? status}
+			</Badge>
+		)
+	}
+
 	return (
 		<Badge
 			variant={status === "open" ? "secondary" : "outline"}
@@ -90,6 +125,7 @@ export function supportSeenAt(
 /**
  * One chat bubble. `mine` puts it on the right in the primary colour: the
  * customer's own messages in the app, the team's replies in the admin inbox.
+ * Without an `authorLabel`, replies are labelled the way the customer sees them.
  * `seenAt` adds a read receipt under it.
  */
 export function SupportMessageBubble({
@@ -110,10 +146,7 @@ export function SupportMessageBubble({
 					"max-w-[85%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap wrap-break-word",
 					mine
 						? "rounded-br-sm bg-primary text-primary-foreground"
-						: "rounded-bl-sm bg-muted text-foreground",
-					message.author === "agent" &&
-						!mine &&
-						"border border-sky-500/30 bg-sky-500/10"
+						: "rounded-bl-sm bg-muted text-foreground"
 				)}>
 				{message.body}
 			</div>
@@ -136,7 +169,7 @@ export function TypingIndicator() {
 	return (
 		<div
 			className="flex items-start"
-			aria-label="The assistant is typing">
+			aria-label="Black Gallery is typing">
 			<div className="flex gap-1 rounded-2xl rounded-bl-sm bg-muted px-3.5 py-3">
 				{[0, 150, 300].map((delay) => (
 					<span
@@ -157,14 +190,26 @@ export function SupportComposer({
 	placeholder = "Type your message…",
 	maxLength = 2000,
 	autoFocus = false,
+	draft = null,
+	actions,
 }: {
 	onSend: (message: string) => Promise<unknown> | void
 	sending: boolean
 	placeholder?: string
 	maxLength?: number
 	autoFocus?: boolean
+	/** Replaces what's in the box each time a new object is passed. */
+	draft?: { body: string } | null
+	/** Extra buttons shown before the message box. */
+	actions?: ReactNode
 }) {
 	const [value, setValue] = useState("")
+
+	useEffect(() => {
+		if (draft) {
+			setValue(draft.body)
+		}
+	}, [draft])
 
 	async function submit(event?: FormEvent) {
 		event?.preventDefault()
@@ -196,6 +241,8 @@ export function SupportComposer({
 		<form
 			onSubmit={submit}
 			className="flex items-end gap-2 border-t bg-background p-3">
+			{actions}
+			{/* Message Start */}
 			<textarea
 				className="max-h-32 min-h-10 flex-1 resize-none rounded-xl border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
 				rows={1}
@@ -206,6 +253,7 @@ export function SupportComposer({
 				onChange={(event) => setValue(event.target.value)}
 				onKeyDown={handleKeyDown}
 			/>
+			{/* Message End */}
 			<Button
 				type="submit"
 				size="icon"

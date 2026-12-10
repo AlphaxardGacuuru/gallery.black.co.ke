@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Ai\Agents\SupportAgent;
 use App\Enums\SupportTicketStatus;
-use App\Http\Services\SupportTicketService;
 use App\Models\AiUsage;
 use App\Models\SupportTicket;
+use App\Models\SupportTicketMessage;
 use App\Models\User;
 use App\Services\AiUsageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -187,7 +187,7 @@ class AiUsageTest extends TestCase
         $ticket = SupportTicket::query()
             ->sole();
         $this->assertSame(SupportTicketStatus::NEEDS_AGENT->value, $ticket->status);
-        $this->assertSame(SupportTicketService::HANDOFF_MESSAGE, $ticket->latestMessage->body);
+        $this->assertSame(SupportTicketMessage::AUTHOR_USER, $ticket->latestMessage->author);
 
         SupportAgent::assertNeverPrompted();
         $this->assertSame(0, AiUsage::query()->count());

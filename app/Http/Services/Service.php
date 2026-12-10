@@ -4,7 +4,7 @@ namespace App\Http\Services;
 
 class Service
 {
-    public ?string $id;
+    public ?string $id = null;
 
     public function __construct()
     {

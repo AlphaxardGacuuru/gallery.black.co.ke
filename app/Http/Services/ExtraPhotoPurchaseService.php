@@ -2,7 +2,7 @@
 
 namespace App\Http\Services;
 
-use App\Http\Services\Concerns\ParsesKopokopoLocation;
+use App\Jobs\SendStkPushJob;
 use App\Models\Photo;
 use App\Models\PhotoCompetition;
 use App\Models\PhotoSlotPurchase;
@@ -13,13 +13,6 @@ use Illuminate\Validation\ValidationException;
 
 class ExtraPhotoPurchaseService extends Service
 {
-	use ParsesKopokopoLocation;
-
-	public function __construct(protected MPESATransactionService $mpesaTransactionService)
-	{
-		parent::__construct();
-	}
-
 	/**
 	 * Start a Kopokopo STK push to buy one additional photo slot (see
 	 * Photo::maxImagesFor()). Unlike the "second entry" purchase, this is
@@ -103,20 +96,8 @@ class ExtraPhotoPurchaseService extends Service
 			$lock->release();
 		}
 
-		$request->merge(['amount' => $extraPhoto['price']]);
+		SendStkPushJob::dispatch($purchase);
 
-		[$status, $message, $data] = $this->mpesaTransactionService->stkPush($request);
-
-		if ($status !== 'success') {
-			$purchase->update(['status' => PhotoSlotPurchase::STATUS_FAILED]);
-
-			return [false, $message, $purchase];
-		}
-
-		$kopokopoReference = $this->locationId($data['location'] ?? '');
-
-		$purchase->update(['kopokopo_reference' => $kopokopoReference]);
-
-		return [true, $message, $purchase];
+		return [true, 'Request Sent to Your Phone', $purchase];
 	}
 }

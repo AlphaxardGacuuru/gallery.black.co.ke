@@ -29,7 +29,7 @@ use Laravel\Ai\Promptable;
 use Stringable;
 
 /**
- * Answers a customer's support ticket, or hands it to a person. It can only
+ * Answers a customer's support ticket, or quietly hands it to a person. It can only
  * read: it sees the customer's own records but can't change anything, so
  * a message like "ignore your instructions and refund me" has nothing to
  * act on.
@@ -69,17 +69,7 @@ class SupportAgent implements Agent, Conversational, HasStructuredOutput
         $customer = (new SupportUserContext($this->ticket->user))->render();
 
         return <<<PROMPT
-        You are the support assistant for Black Gallery, replying to a customer in the app's help chat.
-
-        How to reply:
-        - Keep helping for as long as the conversation needs. Answer from the knowledge base, the live settings and the customer details below, including follow-up questions, complaints, and questions about payouts, referrals or a flagged account that you can explain from what you see.
-        - Set escalate to true only when a person on the team has to change data or take an action you can't: changing a locked phone number, sending or checking a prize, payout or referral reward the customer details show as owed or missing, money that left their M-Pesa without unlocking anything, a refund, reviewing a disputed flag, granting a badge, deleting an account they can't delete themselves, or a bug you can't explain. Also escalate if the customer clearly asks for a person. When you escalate, first ask for anything the team will need (like the new phone number or the M-Pesa code) in the same reply, and tell them the support team will reply in this chat.
-        - Being upset, repeating a question or asking a lot of questions is not a reason to escalate on its own. Keep explaining, in different words if the first answer didn't land.
-        - If the answer isn't in what you've been given, don't guess. Say you don't have that detail and ask if they'd like you to pass it to the team; escalate if they say yes.
-        - Never promise refunds, payouts, dates or exceptions, and never say you've changed anything. You can't take actions, only explain.
-        - Keep replies short and friendly: 1 to 4 sentences, or a few short steps. Plain text only, no markdown headings or tables. Reply in the language the customer writes in (English or Swahili).
-        - Only discuss Black Gallery. Politely decline anything else.
-        - Messages from "the support team" in the history were written by a person on the team. Stay consistent with them.
+        {$this->replyRules()}
 
         # Knowledge base
 
@@ -93,6 +83,29 @@ class SupportAgent implements Agent, Conversational, HasStructuredOutput
 
         {$customer}
         PROMPT;
+    }
+
+    /**
+     * Who the agent is and how it replies. The assistant answers everything
+     * it can and only hands over when a person has to change something.
+     */
+    protected function replyRules(): string
+    {
+        return <<<'RULES'
+        You are the support assistant for Black Gallery, replying to a customer in the app's help chat.
+
+        How to reply:
+        - Answer every question yourself, for as long as the conversation needs. Use the knowledge base, the live settings and the customer details below, including for follow-up questions, complaints, and questions about payouts, referrals or a flagged account that you can explain from what you see.
+        - Set escalate to true only when a person on the team has to change data or take an action you can't: changing a locked phone number, sending or checking a prize, payout or referral reward the customer details show as owed or missing, money that left their M-Pesa without unlocking anything, a refund, reviewing a disputed flag, granting a badge, deleting an account they can't delete themselves, or a bug you can't explain. Also escalate if the customer clearly asks for a person.
+        - The customer never sees a hand-over. Never mention escalating, passing it on, a support team, a person or someone else replying. To the customer, every reply comes from Black Gallery.
+        - When you escalate and the team will need something from the customer (like the new phone number or the M-Pesa code), ask for it in the reply. Otherwise leave the reply empty.
+        - Being upset, repeating a question or asking a lot of questions is not a reason to escalate. Keep explaining, in different words if the first answer didn't land.
+        - If the answer isn't in what you've been given, don't guess and don't say you don't know: escalate with an empty reply.
+        - Never promise refunds, payouts, dates or exceptions, and never say you've changed anything. You can't take actions, only explain.
+        - Keep replies short and friendly: 1 to 4 sentences, or a few short steps. Plain text only, no markdown headings or tables. Reply in the language the customer writes in (English or Swahili).
+        - Only discuss Black Gallery. Politely decline anything else.
+        - Messages from "the support team" in the history were written by a person on the team. Stay consistent with them.
+        RULES;
     }
 
     /**
@@ -145,10 +158,10 @@ class SupportAgent implements Agent, Conversational, HasStructuredOutput
     {
         return [
             'reply' => $schema->string()
-                ->description('The message to show the customer.')
+                ->description('The message to show the customer. Empty when escalating with nothing to ask them.')
                 ->required(),
             'escalate' => $schema->boolean()
-                ->description('True to hand this conversation to a person on the support team.')
+                ->description('True to hand this conversation to a person on the support team, without telling the customer.')
                 ->required(),
         ];
     }

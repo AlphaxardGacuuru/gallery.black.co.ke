@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Bot, Phone } from "lucide-react"
+import { ArrowLeft, CheckCircle2, Bot, Phone, Sparkles } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import Heading from "@/components/heading"
 import {
@@ -11,12 +11,14 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
 import { Head } from "@/lib/spa"
 import toast from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import {
 	useAdminSupportTicket,
 	useAdminSupportTickets,
+	useDraftSupportReply,
 	useReplyToSupportTicket,
 	useUpdateSupportTicketStatus,
 } from "@/queries/admin"
@@ -139,6 +141,8 @@ function TicketConversation({ id, onBack }: { id: string; onBack: () => void }) 
 	const { data: ticket, isLoading } = useAdminSupportTicket(id)
 	const reply = useReplyToSupportTicket(id)
 	const updateStatus = useUpdateSupportTicketStatus(id)
+	const draftReply = useDraftSupportReply(id)
+	const [draft, setDraft] = useState<{ body: string } | null>(null)
 	const bottomRef = useRef<HTMLDivElement>(null)
 	const messages = ticket?.messages ?? []
 
@@ -155,6 +159,14 @@ function TicketConversation({ id, onBack }: { id: string; onBack: () => void }) 
 			})
 			throw error
 		}
+	}
+
+	function requestDraft() {
+		draftReply.mutate(undefined, {
+			onSuccess: (body) => setDraft({ body }),
+			onError: (error) =>
+				toast.error("Couldn't draft a reply", { description: error.message }),
+		})
 	}
 
 	function setStatus(status: SupportTicketStatus, success: string) {
@@ -252,6 +264,20 @@ function TicketConversation({ id, onBack }: { id: string; onBack: () => void }) 
 				sending={reply.isPending}
 				maxLength={5000}
 				placeholder={`Reply to ${ticket.userName ?? "the customer"}…`}
+				draft={draft}
+				actions={
+					<Button
+						type="button"
+						variant="outline"
+						size="icon"
+						className="size-10 shrink-0 rounded-xl"
+						disabled={draftReply.isPending}
+						onClick={requestDraft}
+						title="Draft a reply with AI"
+						aria-label="Draft a reply with AI">
+						{draftReply.isPending ? <Spinner className="size-4" /> : <Sparkles />}
+					</Button>
+				}
 			/>
 		</Card>
 	)
@@ -270,7 +296,7 @@ export default function AdminSupport() {
 				<Heading
 					variant="small"
 					title="Support"
-					description="The assistant answers first. Tickets it hands over, or that customers escalate, land in Needs reply."
+					description="The assistant answers everything it can and quietly hands over tickets where a person has to act. Customers see every reply as Black Gallery."
 				/>
 
 				<div className="grid h-[calc(100dvh-14rem)] min-h-[28rem] grid-cols-1 gap-4 lg:grid-cols-[22rem_1fr]">

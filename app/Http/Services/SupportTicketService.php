@@ -23,13 +23,6 @@ use Throwable;
 class SupportTicketService extends Service
 {
     /**
-     * Shown to the customer when the assistant can't produce a reply (the
-     * AI provider is down, the ticket hit its reply limit, or an admin
-     * switched AI agents off).
-     */
-    public const HANDOFF_MESSAGE = "I've passed your question to our support team. Someone will reply here as soon as they can.";
-
-    /**
      * Tries at the AI provider before handing the ticket to a person. With
      * SupportAgent's timeout this has to fit AnswerSupportTicketJob's.
      */
@@ -143,20 +136,16 @@ class SupportTicketService extends Service
     }
 
     /**
-     * Hand the ticket to a person. The note, if given, is posted as the
-     * assistant so the customer knows what happens next.
+     * Hand the ticket to a person. Nothing is posted in the chat: the
+     * customer's chat shows that someone from the team will reply.
      */
-    public function escalate(SupportTicket $supportTicket, ?string $note = null): void
+    public function escalate(SupportTicket $supportTicket): void
     {
         if ($supportTicket->status !== SupportTicketStatus::OPEN->value) {
             return;
         }
 
         $supportTicket->update(['status' => SupportTicketStatus::NEEDS_AGENT->value]);
-
-        if ($note) {
-            $this->addMessage($supportTicket, SupportTicketMessage::AUTHOR_ASSISTANT, $note);
-        }
 
         SupportTicketEscalatedEvent::dispatch($supportTicket);
     }
@@ -184,7 +173,7 @@ class SupportTicketService extends Service
             ->count();
 
         if (! AiUsage::agentsEnabled() || $replies >= config('services.support_assistant.max_replies')) {
-            $this->escalate($supportTicket, self::HANDOFF_MESSAGE);
+            $this->escalate($supportTicket);
 
             return;
         }
@@ -201,7 +190,7 @@ class SupportTicketService extends Service
         } catch (Throwable $exception) {
             Log::error("Support assistant failed on ticket {$supportTicket->id}: {$exception->getMessage()}");
 
-            $this->escalate($supportTicket, self::HANDOFF_MESSAGE);
+            $this->escalate($supportTicket);
 
             return;
         }
@@ -209,6 +198,15 @@ class SupportTicketService extends Service
         $this->aiUsageService->record($supportTicket->user_id, AiUsage::FEATURE_SUPPORT_REPLY, $response, $supportTicket);
 
         $reply = trim((string) ($response['reply'] ?? ''));
+        $escalate = (bool) ($response['escalate'] ?? false);
+
+        // The assistant hands over without a word when it has nothing to
+        // ask the customer, e.g. a question it can't answer.
+        if ($reply === '' && $escalate) {
+            $this->escalate($supportTicket);
+
+            return;
+        }
 
         // A cut-off or malformed answer decodes to nothing rather than
         // throwing, so say why here, or it looks like a deliberate handoff.
@@ -218,14 +216,14 @@ class SupportTicketService extends Service
                 'text' => Str::limit((string) $response->text, 500),
             ]);
 
-            $this->escalate($supportTicket, self::HANDOFF_MESSAGE);
+            $this->escalate($supportTicket);
 
             return;
         }
 
         $this->addMessage($supportTicket, SupportTicketMessage::AUTHOR_ASSISTANT, $reply);
 
-        if ($response['escalate'] ?? false) {
+        if ($escalate) {
             $this->escalate($supportTicket);
         }
     }

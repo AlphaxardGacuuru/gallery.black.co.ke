@@ -8,13 +8,17 @@ use App\Http\Resources\SupportTicketResource;
 use App\Http\Services\SupportTicketService;
 use App\Models\SupportTicket;
 use App\Models\SupportTicketMessage;
+use App\Services\SupportDraftService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class AdminSupportTicketController extends Controller
 {
-    public function __construct(protected SupportTicketService $service) {}
+    public function __construct(
+        protected SupportTicketService $service,
+        protected SupportDraftService $draftService,
+    ) {}
 
     /**
      * The support inbox, most recently active first, plus how many tickets
@@ -79,6 +83,26 @@ class AdminSupportTicketController extends Controller
         $supportTicket->markReadByAgent();
 
         return SupportTicketResource::make($supportTicket->fresh(['user', 'messages']));
+    }
+
+    /**
+     * Start an AI draft of the team's next reply. The inbox polls
+     * showDraft() with the returned id.
+     */
+    public function draft(Request $request, SupportTicket $supportTicket): JsonResponse
+    {
+        return response()->json([
+            'data' => ['id' => $this->draftService->request($request->user(), $supportTicket)],
+        ], 202);
+    }
+
+    public function showDraft(Request $request, string $id): JsonResponse
+    {
+        $result = $this->draftService->result($request->user(), $id);
+
+        abort_if($result === null, 404);
+
+        return response()->json(['data' => $result]);
     }
 
     /**

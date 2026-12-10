@@ -12,7 +12,9 @@ use Illuminate\Support\Str;
 use NotificationChannels\WebPush\WebPushChannel;
 
 /**
- * Someone on the support team replied to the customer's ticket.
+ * Someone on the support team replied to the customer's ticket. It's
+ * worded as Black Gallery, like the assistant, so the customer can't tell
+ * a person took over.
  */
 class SupportTicketRepliedNotification extends Notification implements ShouldQueue
 {
@@ -35,14 +37,14 @@ class SupportTicketRepliedNotification extends Notification implements ShouldQue
 
 	protected function bodyLine(): string
 	{
-		return 'Support replied: ' . Str::limit($this->message->body, 120);
+		return 'Black Gallery replied: ' . Str::limit($this->message->body, 120);
 	}
 
 	public function toArray($notifiable): array
 	{
 		return [
 			'url' => $this->url(),
-			'from' => 'Support',
+			'from' => 'Black Gallery',
 			'message' => $this->bodyLine(),
 		];
 	}
@@ -50,7 +52,7 @@ class SupportTicketRepliedNotification extends Notification implements ShouldQue
 	public function toWebPush($notifiable, $notification): WebPushMessage
 	{
 		return (new WebPushMessage)
-			->title('New reply from support')
+			->title('New reply from Black Gallery')
 			->icon('/notification-badge-192x192.png')
 			->badge('/notification-badge-192x192.png')
 			->body($this->bodyLine())

@@ -3,12 +3,16 @@
 namespace Tests\Feature\Admin;
 
 use App\Ai\Agents\SupportAgent;
+use App\Ai\Agents\SupportDraftAgent;
 use App\Enums\SupportTicketStatus;
+use App\Models\AiUsage;
+use App\Models\Setting;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Notifications\SupportTicketRepliedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Laravel\Ai\Prompts\AgentPrompt;
 use Tests\TestCase;
 
 class AdminSupportTicketControllerTest extends TestCase
@@ -82,5 +86,64 @@ class AdminSupportTicketControllerTest extends TestCase
             ->putJson("/api/admin/support-tickets/{$ticket->id}/status", ['status' => 'resolved'])
             ->assertOk()
             ->assertJsonPath('data.status', 'resolved');
+    }
+
+    public function test_an_admin_can_draft_a_reply_with_ai(): void
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $customer = User::factory()->create();
+        $ticket = $this->escalatedTicket($customer);
+        SupportDraftAgent::fake([['reply' => 'We\'ve sent your prize of [amount] to your M-Pesa.']]);
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson("/api/support-tickets/{$ticket->id}/messages", ['message' => 'Any news?'])
+            ->assertOk();
+
+        $id = $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/admin/support-tickets/{$ticket->id}/drafts")
+            ->assertAccepted()
+            ->json('data.id');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/admin/support-tickets/drafts/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'drafted')
+            ->assertJsonPath('data.draft', 'We\'ve sent your prize of [amount] to your M-Pesa.');
+
+        SupportDraftAgent::assertPrompted(fn (AgentPrompt $prompt) => $prompt->contains('Any news?'));
+        $this->assertDatabaseHas('ai_usages', ['user_id' => $admin->id, 'feature' => AiUsage::FEATURE_SUPPORT_DRAFT]);
+
+        // Drafting doesn't post anything in the chat.
+        $this->assertSame(3, $ticket->messages()->count());
+    }
+
+    public function test_drafting_is_refused_while_ai_agents_are_off(): void
+    {
+        Notification::fake();
+        $ticket = $this->escalatedTicket(User::factory()->create());
+        Setting::query()
+            ->updateOrCreate(['key' => AiUsage::SETTING_AGENTS_ENABLED], ['value' => false]);
+        SupportDraftAgent::fake();
+
+        $this->actingAs($this->admin(), 'sanctum')
+            ->postJson("/api/admin/support-tickets/{$ticket->id}/drafts")
+            ->assertUnprocessable();
+
+        SupportDraftAgent::assertNeverPrompted();
+    }
+
+    public function test_drafts_are_admin_only(): void
+    {
+        Notification::fake();
+        $ticket = $this->escalatedTicket(User::factory()->create());
+
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->postJson("/api/admin/support-tickets/{$ticket->id}/drafts")
+            ->assertForbidden();
+
+        $this->actingAs($this->admin(), 'sanctum')
+            ->getJson('/api/admin/support-tickets/drafts/not-a-draft')
+            ->assertNotFound();
     }
 }

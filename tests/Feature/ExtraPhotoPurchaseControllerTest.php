@@ -85,7 +85,7 @@ class ExtraPhotoPurchaseControllerTest extends TestCase
         $this->partialMock(MPESATransactionService::class, function ($mock) {
             $mock->shouldReceive('stkPush')
                 ->once()
-                ->withArgs(fn($request) => (int) $request->input('amount') === 20)
+                ->withArgs(fn(User $payer, $amount) => (int) $amount === 20)
                 ->andReturn([
                     'success',
                     'Request Sent to Your Phone',
@@ -230,8 +230,10 @@ class ExtraPhotoPurchaseControllerTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/extra-photo-purchases')
             ->assertOk()
-            ->assertJsonPath('status', false);
+            ->assertJsonPath('status', true);
 
+        // The prompt is sent from a job, so the request succeeds and the
+        // payment screen sees the failure when it polls the purchase.
         $purchase = PhotoSlotPurchase::where('user_id', $user->id)->firstOrFail();
         $this->assertSame(PhotoSlotPurchase::STATUS_FAILED, $purchase->status);
     }
@@ -252,7 +254,7 @@ class ExtraPhotoPurchaseControllerTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/extra-photo-purchases')
             ->assertOk()
-            ->assertJsonPath('status', false);
+            ->assertJsonPath('status', true);
 
         $this->assertSame(
             PhotoSlotPurchase::STATUS_FAILED,
@@ -266,7 +268,7 @@ class ExtraPhotoPurchaseControllerTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/extra-photo-purchases')
             ->assertOk()
-            ->assertJsonPath('status', false);
+            ->assertJsonPath('status', true);
     }
 
     public function test_a_paid_callback_unlocks_one_more_photo(): void

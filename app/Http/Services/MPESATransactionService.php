@@ -142,19 +142,20 @@ class MPESATransactionService extends Service
     }
 
     /**
-     * Send STK Push to Kopokopo. Goes to the signed-in user's phone unless
-     * $phone is given (e.g. the admin's wallet top-up number).
+     * Send STK Push to Kopokopo. Goes to $payer's phone unless $phone is
+     * given (e.g. the admin's wallet top-up number). Runs from
+     * SendStkPushJob and LoadKopokopoWalletJob, so it takes the payer
+     * instead of reading the signed-in user.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
+     * @return array{0: string, 1: string, 2: mixed}
      */
-    public function stkPush($request, ?string $phone = null)
+    public function stkPush(User $payer, int|float $amount, ?string $phone = null): array
     {
         // Get phone in better format
-        $betterPhone = substr_replace($phone ?? auth('sanctum')->user()->phone, '+254', 0, -9);
+        $betterPhone = substr_replace($phone ?? $payer->phone, '+254', 0, -9);
 
         // Get first and last name
-        $parts = explode(" ", auth('sanctum')->user()->name);
+        $parts = explode(" ", $payer->name);
 
         $lastname = array_pop($parts);
 
@@ -188,9 +189,9 @@ class MPESATransactionService extends Service
             'firstName' => $firstname,
             'lastName' => $lastname,
             'phoneNumber' => $betterPhone,
-            'amount' => $request->input('amount'),
+            'amount' => $amount,
             'currency' => 'KES',
-            'email' => auth('sanctum')->user()->email,
+            'email' => $payer->email,
             'callbackUrl' => url('/api/mpesa-transactions'),
             'accessToken' => $token,
         ]);
@@ -203,46 +204,6 @@ class MPESATransactionService extends Service
         } else {
             return [$response["status"], "Request Failed", $response];
         }
-    }
-
-    /**
-     * Check STK Push Status with Kopokopo.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function stkPushStatus($request)
-    {
-        $location = $request->input('location');
-
-        if (!$location) {
-            return ["failed", "Location URL is required to check status", null];
-        }
-
-        $K2 = new K2($this->config());
-
-        // Get token
-        $tokenResponse = $K2->TokenService()->getToken();
-
-        $token = $tokenResponse['data']['accessToken'];
-
-        // Use STK Service to check status
-        $stk = $K2->StkService();
-
-        $options = [
-            'location' => $location,
-            'accessToken' => $token,
-        ];
-
-        $response = $stk->getStatus($options);
-
-        // $response['data']['attributes']['status'] usually contains the actual payment state: 
-        // "Pending", "Success", "Failed" etc.
-        if ($response['status'] == 'success') {
-            return [$response['status'], "Status Checked Successfully", $response['data']];
-        }
-
-        return ["failed", "Failed to check STK push status", $response];
     }
 
     public function subscribe()

@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Events\KopokopoTransferInitiated;
 use App\Http\Services\KopokopoTransferService;
-use App\Http\Services\Service;
 use App\Models\KopokopoTransfer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -82,16 +80,9 @@ class KopokopoTransferController extends Controller
             "description" => "nullable|string|max:255",
         ]);
 
-        [$status, $message, $data] = $this->service->initiateTransfer($request);
-
-        $phone = Service::normalizePhoneNumber($request->string('destinationReference')->toString());
-
-        KopokopoTransferInitiated::dispatchIf(
-            $status,
-            $phone,
-            (float) $request->input('amount'),
-            $request->input('recipientName'),
-            $request->input('description'),
+        [$status, $message, $data] = $this->service->queueTransfer(
+            $request->only(['destinationReference', 'amount', 'recipientName', 'description']),
+            announce: true,
         );
 
         return response([

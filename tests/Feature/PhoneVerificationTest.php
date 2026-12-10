@@ -39,7 +39,7 @@ class PhoneVerificationTest extends TestCase
         $this->partialMock(MPESATransactionService::class, function ($mock) use ($reference) {
             $mock->shouldReceive('stkPush')
                 ->once()
-                ->withArgs(fn ($request) => (int) $request->input('amount') === User::phoneVerificationFee())
+                ->withArgs(fn(User $payer, $amount) => (int) $amount === User::phoneVerificationFee())
                 ->andReturn(['success', 'Request Sent to Your Phone', ['location' => "https://api.kopokopo.com/api/v1/incoming_payments/{$reference}"]]);
         });
     }

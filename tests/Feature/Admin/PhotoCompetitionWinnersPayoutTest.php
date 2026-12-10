@@ -5,12 +5,15 @@ namespace Tests\Feature\Admin;
 use App\Events\KopokopoTransferInitiated;
 use App\Http\Services\KopokopoTransferService;
 use App\Http\Services\MPESATransactionService;
+use App\Jobs\LoadKopokopoWalletJob;
 use App\Models\PhotoCompetition;
 use App\Models\PhotoCompetitionWinner;
 use App\Models\Setting;
 use App\Models\User;
+use App\Notifications\AdminPaymentFailedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class PhotoCompetitionWinnersPayoutTest extends TestCase
@@ -136,6 +139,37 @@ class PhotoCompetitionWinnersPayoutTest extends TestCase
         Event::assertDispatched(
             KopokopoTransferInitiated::class,
             fn(KopokopoTransferInitiated $event): bool => $event->amount === 750.0,
+        );
+    }
+
+    public function test_a_transfer_kopokopo_rejects_frees_the_winner_and_alerts_the_admin(): void
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $winner = PhotoCompetitionWinner::factory()
+            ->create([
+                'user_id' => User::factory()->create(['phone' => '0700123456'])->id,
+                'prize_amount' => 750,
+            ]);
+
+        $this->partialMock(KopokopoTransferService::class, function ($mock) {
+            $mock->shouldReceive('initiateTransfer')
+                ->once()
+                ->andReturn([false, 'Insufficient balance', ['status' => 'error']]);
+        });
+
+        // The request only queues the transfer, so it reports success.
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/admin/photo-competition-winners/{$winner->id}/pay")
+            ->assertOk()
+            ->assertJsonPath('status', true);
+
+        $this->assertNull($winner->fresh()->kopokopo_reference);
+
+        Notification::assertSentTo(
+            $admin,
+            AdminPaymentFailedNotification::class,
+            fn(AdminPaymentFailedNotification $notification) => str_ends_with($notification->toArray($admin)['message'], 'Insufficient balance'),
         );
     }
 
@@ -476,25 +510,29 @@ class PhotoCompetitionWinnersPayoutTest extends TestCase
     {
         $competition = $this->competitionWithMixedWinners();
         $expected = 800 + 2 * KopokopoTransferService::TRANSFER_FEE;
+        $admin = $this->admin();
 
-        $this->partialMock(MPESATransactionService::class, function ($mock) use ($expected) {
+        $this->partialMock(MPESATransactionService::class, function ($mock) use ($admin, $expected) {
             $mock->shouldReceive('stkPush')
                 ->once()
-                ->withArgs(fn($request, $phone) => (int) $request->input('amount') === $expected
+                ->withArgs(fn(User $payer, $amount, $phone) => $payer->is($admin)
+                    && (int) $amount === $expected
                     && $phone === '0700364446')
                 ->andReturn(['success', 'Request Sent to Your Phone', ['location' => 'https://x/incoming_payments/abc']]);
         });
 
-        $this->actingAs($this->admin(), 'sanctum')
+        $this->actingAs($admin, 'sanctum')
             ->postJson("/api/admin/photo-competitions/{$competition->id}/load-wallet", ['amount' => 1])
             ->assertOk()
             ->assertJsonPath('status', true)
             ->assertJsonPath('data.amount', $expected);
     }
 
-    public function test_a_failed_wallet_load_shows_kopokopos_reason(): void
+    public function test_a_failed_wallet_load_alerts_the_admin_with_kopokopos_reason(): void
     {
+        Notification::fake();
         $competition = $this->competitionWithMixedWinners();
+        $admin = $this->admin();
 
         $this->partialMock(MPESATransactionService::class, function ($mock) {
             $mock->shouldReceive('stkPush')
@@ -502,28 +540,34 @@ class PhotoCompetitionWinnersPayoutTest extends TestCase
                 ->andReturn(['error', 'Request Failed', ['status' => 'error', 'data' => ['errorCode' => 400, 'errorMessage' => 'Till number is invalid']]]);
         });
 
-        $this->actingAs($this->admin(), 'sanctum')
+        $this->actingAs($admin, 'sanctum')
             ->postJson("/api/admin/photo-competitions/{$competition->id}/load-wallet")
             ->assertOk()
-            ->assertJsonPath('status', false)
-            ->assertJsonPath('message', 'Till number is invalid');
+            ->assertJsonPath('status', true);
+
+        Notification::assertSentTo(
+            $admin,
+            AdminPaymentFailedNotification::class,
+            fn(AdminPaymentFailedNotification $notification) => str_ends_with($notification->toArray($admin)['message'], 'Till number is invalid'),
+        );
     }
 
     public function test_a_wallet_load_that_cant_reach_kopokopo_says_so(): void
     {
-        $competition = $this->competitionWithMixedWinners();
+        Notification::fake();
+        $admin = $this->admin();
 
-        $this->partialMock(MPESATransactionService::class, function ($mock) {
-            $mock->shouldReceive('stkPush')
-                ->once()
-                ->andThrow(new \ErrorException('Undefined array key "accessToken"'));
-        });
+        (new LoadKopokopoWalletJob($admin, $this->competitionWithMixedWinners(), 900))
+            ->failed(new \ErrorException('Undefined array key "accessToken"'));
 
-        $this->actingAs($this->admin(), 'sanctum')
-            ->postJson("/api/admin/photo-competitions/{$competition->id}/load-wallet")
-            ->assertOk()
-            ->assertJsonPath('status', false)
-            ->assertJsonPath('message', 'Kopokopo couldn\'t be reached: Undefined array key "accessToken"');
+        Notification::assertSentTo(
+            $admin,
+            AdminPaymentFailedNotification::class,
+            fn(AdminPaymentFailedNotification $notification) => str_ends_with(
+                $notification->toArray($admin)['message'],
+                'Kopokopo couldn\'t be reached: Undefined array key "accessToken"',
+            ),
+        );
     }
 
     public function test_loading_the_wallet_does_nothing_when_no_prizes_are_outstanding(): void

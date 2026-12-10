@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, MessageSquarePlus, UserRound } from "lucide-react"
+import { ArrowLeft, CheckCircle2, MessageSquarePlus } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 import {
@@ -7,7 +7,6 @@ import {
 	SupportStatusBadge,
 	TypingIndicator,
 	formatSupportTime,
-	supportSeenAt,
 } from "@/components/support/support-message"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -17,7 +16,6 @@ import {
 	type SupportTicket,
 	isAwaitingReply,
 	useCloseSupportTicket,
-	useEscalateSupportTicket,
 	useSendSupportMessage,
 	useStartSupportTicket,
 	useSupportTicket,
@@ -46,8 +44,9 @@ function errorMessage(error: unknown): string {
 
 /**
  * The customer's help chat: their past conversations, starting a new one,
- * and a conversation itself. The AI assistant answers first and hands over
- * to the support team when it can't help.
+ * and a conversation itself. The AI assistant answers, and quietly hands the
+ * ticket to the team when a person has to act. Both reply as Black Gallery,
+ * so nothing here shows who's answering.
  */
 export function SupportChat({ initialTicketId = null }: { initialTicketId?: string | null }) {
 	const { data: tickets, isLoading } = useSupportTickets()
@@ -115,7 +114,10 @@ export function SupportChat({ initialTicketId = null }: { initialTicketId?: stri
 								)}
 								<span className="line-clamp-1">{ticket.subject}</span>
 							</p>
-							<SupportStatusBadge status={ticket.status} />
+							<SupportStatusBadge
+								status={ticket.status}
+								forCustomer
+							/>
 						</div>
 						{ticket.latestMessage && (
 							<p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
@@ -140,8 +142,7 @@ function Greeting() {
 		<div className="flex items-start">
 			<div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-3.5 py-2 text-sm">
 				Hi{firstName ? ` ${firstName}` : ""}! I'm the Black Gallery assistant. Ask me
-				anything about the photo challenge, payments or your account. If I can't
-				help, I'll pass you to someone on our team.
+				anything about the photo challenge, payments or your account.
 			</div>
 		</div>
 	)
@@ -220,19 +221,14 @@ function NewConversation({
 function SupportThread({ id, onBack }: { id: string; onBack: () => void }) {
 	const { data: ticket, isLoading, isError } = useSupportTicket(id)
 	const sendMessage = useSendSupportMessage(id)
-	const escalate = useEscalateSupportTicket(id)
 	const close = useCloseSupportTicket(id)
 	const bottomRef = useRef<HTMLDivElement>(null)
 	const queryClient = useQueryClient()
 
 	const messages = ticket?.messages ?? []
 	const awaitingReply = isAwaitingReply(ticket) || sendMessage.isPending
-	const hasAssistantReply = messages.some((message) => message.author === "assistant")
-	const seen = supportSeenAt(
-		messages,
-		(message) => message.author === "user",
-		ticket?.agentReadAt ?? null
-	)
+	const hasReply = messages.some((message) => message.author !== "user")
+	const finished = ticket?.status === "resolved" || ticket?.status === "closed"
 
 	useEffect(() => {
 		bottomRef.current?.scrollIntoView({ block: "end" })
@@ -271,7 +267,10 @@ function SupportThread({ id, onBack }: { id: string; onBack: () => void }) {
 				</Button>
 				{ticket && (
 					<div className="ml-auto pr-2">
-						<SupportStatusBadge status={ticket.status} />
+						<SupportStatusBadge
+							status={ticket.status}
+							forCustomer
+						/>
 					</div>
 				)}
 			</div>
@@ -289,7 +288,6 @@ function SupportThread({ id, onBack }: { id: string; onBack: () => void }) {
 						key={message.id}
 						message={message}
 						mine={message.author === "user"}
-						seenAt={seen?.messageId === message.id ? seen.at : null}
 					/>
 				))}
 				{sendMessage.isPending && (
@@ -305,12 +303,6 @@ function SupportThread({ id, onBack }: { id: string; onBack: () => void }) {
 				)}
 				{awaitingReply && ticket?.status === "open" && <TypingIndicator />}
 
-				{ticket?.status === "needs_agent" && (
-					<p className="rounded-xl bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
-						Someone from our team will reply here. We'll send you a notification
-						when they do.
-					</p>
-				)}
 				{ticket?.status === "resolved" && (
 					<p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
 						This conversation is marked as solved. Send a message to reopen it.
@@ -319,16 +311,8 @@ function SupportThread({ id, onBack }: { id: string; onBack: () => void }) {
 				<div ref={bottomRef} />
 			</div>
 
-			{ticket?.status === "open" && hasAssistantReply && !awaitingReply && (
+			{ticket && !finished && hasReply && !awaitingReply && (
 				<div className="flex flex-wrap justify-center gap-2 px-4 pb-2">
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={escalate.isPending}
-						onClick={() => escalate.mutate()}>
-						<UserRound />
-						Talk to a person
-					</Button>
 					<Button
 						variant="outline"
 						size="sm"

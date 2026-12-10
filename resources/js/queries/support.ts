@@ -145,14 +145,6 @@ export function useSendSupportMessage(id: string) {
 	)
 }
 
-export function useEscalateSupportTicket(id: string) {
-	return useTicketMutation<void>(() =>
-		Axios.post<{ data: SupportTicket }>(
-			`api/support-tickets/${id}/escalate`
-		).then((res) => res.data.data)
-	)
-}
-
 export function useCloseSupportTicket(id: string) {
 	return useTicketMutation<void>(() =>
 		Axios.post<{ data: SupportTicket }>(`api/support-tickets/${id}/close`).then(

@@ -25,6 +25,11 @@ class AiUsage extends Model
     public const FEATURE_SUPPORT_REPLY = 'support_reply';
 
     /**
+     * The support assistant drafting a reply for an admin to send.
+     */
+    public const FEATURE_SUPPORT_DRAFT = 'support_draft';
+
+    /**
      * The sign-up screening agent checking a new account.
      */
     public const FEATURE_SIGNUP_SCREENING = 'signup_screening';

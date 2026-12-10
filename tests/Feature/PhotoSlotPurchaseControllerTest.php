@@ -142,7 +142,7 @@ class PhotoSlotPurchaseControllerTest extends TestCase
         $this->partialMock(MPESATransactionService::class, function ($mock) {
             $mock->shouldReceive('stkPush')
                 ->once()
-                ->withArgs(fn($request) => (int) $request->input('amount') === 75)
+                ->withArgs(fn(User $payer, $amount) => (int) $amount === 75)
                 ->andReturn([
                     'success',
                     'Request Sent to Your Phone',
@@ -175,8 +175,10 @@ class PhotoSlotPurchaseControllerTest extends TestCase
 
         $response = $this->actingAs($user, 'sanctum')->postJson('/api/photo-slot-purchases');
 
-        $response->assertOk()->assertJsonPath('status', false);
+        $response->assertOk()->assertJsonPath('status', true);
 
+        // The prompt is sent from a job, so the request succeeds and the
+        // payment screen sees the failure when it polls the purchase.
         $purchase = PhotoSlotPurchase::where('user_id', $user->id)->firstOrFail();
         $this->assertSame(PhotoSlotPurchase::STATUS_FAILED, $purchase->status);
     }

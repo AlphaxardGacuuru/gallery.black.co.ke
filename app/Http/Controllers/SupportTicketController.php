@@ -91,18 +91,6 @@ class SupportTicketController extends Controller
         return SupportTicketResource::make($supportTicket->fresh(['user', 'messages']));
     }
 
-    /**
-     * The customer asked to talk to a person.
-     */
-    public function escalate(Request $request, string $id): SupportTicketResource
-    {
-        $supportTicket = $this->service->findForUser($request->user(), $id);
-
-        $this->service->escalate($supportTicket);
-
-        return SupportTicketResource::make($supportTicket->fresh(['user', 'messages']));
-    }
-
     public function close(Request $request, string $id): SupportTicketResource
     {
         $supportTicket = $this->service->findForUser($request->user(), $id);

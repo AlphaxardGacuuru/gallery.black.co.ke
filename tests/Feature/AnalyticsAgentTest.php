@@ -144,17 +144,30 @@ class AnalyticsAgentTest extends TestCase
     public function test_admins_get_an_answer_and_the_tools_it_used(): void
     {
         AnalyticsAgent::fake(['12 people signed up this week.']);
-        $admin = User::factory()->create(['email' => config('admin.email')]);
+        $admin = User::factory()
+            ->create(['email' => config('admin.email')]);
 
-        $this->actingAs($admin, 'sanctum')
+        $id = $this->actingAs($admin, 'sanctum')
             ->postJson('/api/admin/analytics/ask', [
                 'messages' => [['role' => 'user', 'content' => 'How many sign-ups this week?']],
             ])
+            ->assertAccepted()
+            ->json('data.id');
+
+        // The queue runs jobs straight away in tests, so it's answered.
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/admin/analytics/answers/{$id}")
             ->assertOk()
+            ->assertJsonPath('data.status', 'answered')
             ->assertJsonPath('data.answer', '12 people signed up this week.')
-            ->assertJsonPath('data.toolCalls', []);
+            ->assertJsonPath('data.toolCalls', [])
+            ->assertJsonMissingPath('data.adminId');
 
         $this->assertSame(1, AiUsage::query()->where('feature', AiUsage::FEATURE_ANALYTICS)->count());
+
+        $this->actingAs(User::factory()->create(['email' => config('admin.password_login_email')]), 'sanctum')
+            ->getJson("/api/admin/analytics/answers/{$id}")
+            ->assertNotFound();
     }
 
     public function test_only_admins_can_ask(): void

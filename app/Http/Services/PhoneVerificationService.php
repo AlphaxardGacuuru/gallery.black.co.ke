@@ -2,7 +2,7 @@
 
 namespace App\Http\Services;
 
-use App\Http\Services\Concerns\ParsesKopokopoLocation;
+use App\Jobs\SendStkPushJob;
 use App\Models\PhoneVerification;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -10,13 +10,6 @@ use Illuminate\Validation\ValidationException;
 
 class PhoneVerificationService extends Service
 {
-	use ParsesKopokopoLocation;
-
-	public function __construct(protected MPESATransactionService $mpesaTransactionService)
-	{
-		parent::__construct();
-	}
-
 	/**
 	 * Start a Kopokopo STK push for the verification fee on the user's new
 	 * phone number. Approving it with their M-Pesa PIN proves the number
@@ -57,18 +50,8 @@ class PhoneVerificationService extends Service
 				'status' => PhoneVerification::STATUS_PENDING,
 			]);
 
-		$request->merge(['amount' => $fee]);
+		SendStkPushJob::dispatch($verification);
 
-		[$status, $message, $data] = $this->mpesaTransactionService->stkPush($request);
-
-		if ($status !== 'success') {
-			$verification->update(['status' => PhoneVerification::STATUS_FAILED]);
-
-			return [false, $message, $verification];
-		}
-
-		$verification->update(['kopokopo_reference' => $this->locationId($data['location'] ?? '')]);
-
-		return [true, $message, $verification];
+		return [true, 'Request Sent to Your Phone', $verification];
 	}
 }

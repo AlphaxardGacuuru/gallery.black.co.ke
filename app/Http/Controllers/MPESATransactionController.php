@@ -64,34 +64,6 @@ class MPESATransactionController extends Controller
         //
     }
 
-    /**
-     * Send STK Push to Kopokopo.
-     */
-    public function stkPush(Request $request): Response
-    {
-        [$status, $message, $data] = $this->service->stkPush($request);
-
-        return response([
-            "status" => $status,
-            "message" => $message,
-            "data" => $data,
-        ], 200);
-    }
-
-    /**
-     * Check STK Push Status with Kopokopo.
-     */
-    public function stkPushStatus(Request $request): Response
-    {
-        [$status, $message, $data] = $this->service->stkPushStatus($request);
-
-        return response([
-            "status" => $status,
-            "message" => $message,
-            "data" => $data,
-        ], 200);
-    }
-
     public function saveWebhook(Request $request): Response
     {
         [$status, $message, $data] = $this->service->saveWebhook($request);

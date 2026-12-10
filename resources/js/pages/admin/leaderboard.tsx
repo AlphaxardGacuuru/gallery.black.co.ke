@@ -232,7 +232,7 @@ function LeaderboardWinnerRow({
 		payWinner.mutate(winner.id, {
 			onSuccess: () =>
 				toast.success(
-					`Payout to ${winner.userName}'s M-Pesa ${winner.userPhone} initiated, awaiting confirmation from Kopokopo`
+					`Payout to ${winner.userName}'s M-Pesa ${winner.userPhone} queued. You'll be notified if Kopokopo rejects it`
 				),
 			onError: (error) =>
 				toast.error("Couldn't pay the winner", {

@@ -2,7 +2,7 @@
 
 namespace App\Http\Services;
 
-use App\Http\Services\Concerns\ParsesKopokopoLocation;
+use App\Jobs\SendStkPushJob;
 use App\Models\Photo;
 use App\Models\PhotoImage;
 use App\Models\PhotoPurchase;
@@ -15,18 +15,11 @@ use Illuminate\Validation\ValidationException;
 
 class PhotoPurchaseService extends Service
 {
-	use ParsesKopokopoLocation;
-
 	/**
 	 * How long a download link stays valid. Buyers can always ask for fresh
 	 * ones, so this only needs to outlast a slow download.
 	 */
 	public const DOWNLOAD_LINK_TTL_MINUTES = 30;
-
-	public function __construct(protected MPESATransactionService $mpesaTransactionService)
-	{
-		parent::__construct();
-	}
 
 	/**
 	 * What buyers see: whether photos are on sale and for how much. The
@@ -127,19 +120,9 @@ class PhotoPurchaseService extends Service
 			$lock->release();
 		}
 
-		$request->merge(['amount' => $sale['price']]);
+		SendStkPushJob::dispatch($purchase);
 
-		[$status, $message, $data] = $this->mpesaTransactionService->stkPush($request);
-
-		if ($status !== 'success') {
-			$purchase->update(['status' => PhotoPurchase::STATUS_FAILED]);
-
-			return [false, $message, $purchase];
-		}
-
-		$purchase->update(['kopokopo_reference' => $this->locationId($data['location'] ?? '')]);
-
-		return [true, $message, $purchase];
+		return [true, 'Request Sent to Your Phone', $purchase];
 	}
 
 	/**

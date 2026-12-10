@@ -44,30 +44,7 @@ class KopokopoTransferRecordedListener
         }
 
         if ($transfer->isConfirmedFailure()) {
-            PhotoCompetitionWinner::query()
-                ->where('kopokopo_reference', $reference)
-                ->whereNull('prize_paid_at')
-                ->update(['kopokopo_reference' => null]);
-
-            LeaderboardChallengeWinner::query()
-                ->where('kopokopo_reference', $reference)
-                ->whereNull('prize_paid_at')
-                ->update(['kopokopo_reference' => null]);
-
-            Referral::query()
-                ->where('kopokopo_reference', $reference)
-                ->whereNull('paid_at')
-                ->update(['kopokopo_reference' => null, 'amount_paid' => null]);
-
-            Referral::query()
-                ->where('photo_bonus_reference', $reference)
-                ->whereNull('photo_bonus_paid_at')
-                ->update(['photo_bonus_reference' => null, 'photo_bonus_amount' => null]);
-
-            PhotoPurchase::query()
-                ->where('payout_reference', $reference)
-                ->whereNull('payout_paid_at')
-                ->update(['payout_reference' => null]);
+            KopokopoTransferService::releaseReference($reference);
         }
     }
 

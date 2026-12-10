@@ -6,7 +6,7 @@ use App\Console\Commands\PostSeedLikes;
 use App\Console\Commands\PostSeedPhotos;
 use App\Http\Controllers\Controller;
 use App\Http\Services\KopokopoTransferService;
-use App\Http\Services\MPESATransactionService;
+use App\Jobs\LoadKopokopoWalletJob;
 use App\Models\Photo;
 use App\Models\PhotoCompetition;
 use App\Models\PhotoCompetitionWinner;
@@ -16,15 +16,12 @@ use App\Models\Setting;
 use Database\Seeders\SeedUserSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 class AdminPhotoCompetitionController extends Controller
 {
     public function __construct(
         protected KopokopoTransferService $kopokopoTransferService,
-        protected MPESATransactionService $mpesaTransactionService,
     ) {
         //
     }
@@ -373,31 +370,11 @@ class AdminPhotoCompetitionController extends Controller
             ]);
         }
 
-        $request->merge(['amount' => $total]);
-
-        try {
-            [$status, $message, $data] = $this->mpesaTransactionService->stkPush($request, config('admin.wallet_phone'));
-        } catch (Throwable $e) {
-            report($e);
-
-            [$status, $message, $data] = ['error', "Kopokopo couldn't be reached: {$e->getMessage()}", null];
-        }
-
-        // stkPush() only says "Request Failed", so the admin sees (and the
-        // log keeps) Kopokopo's own reason instead.
-        if ($status !== 'success') {
-            Log::warning('Loading the Kopokopo wallet failed', [
-                'competition' => $competition->id,
-                'amount' => $total,
-                'response' => $data,
-            ]);
-        }
+        LoadKopokopoWalletJob::dispatch($request->user(), $competition, $total);
 
         return response()->json([
-            'status' => $status === 'success',
-            'message' => $status === 'success'
-                ? 'KES ' . number_format($total) . ' requested on ' . config('admin.wallet_phone')
-                : data_get($data, 'data.errorMessage', $message),
+            'status' => true,
+            'message' => 'KES ' . number_format($total) . ' requested on ' . config('admin.wallet_phone'),
             'data' => ['amount' => $total],
         ]);
     }

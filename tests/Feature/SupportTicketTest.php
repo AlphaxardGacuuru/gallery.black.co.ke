@@ -62,32 +62,28 @@ class SupportTicketTest extends TestCase
     public function test_the_assistant_can_hand_the_ticket_to_a_person(): void
     {
         $admin = User::factory()->create(['email' => config('admin.email')]);
-        SupportAgent::fake([['reply' => "I've passed this to the team.", 'escalate' => true]]);
+        SupportAgent::fake([['reply' => 'What was the M-Pesa confirmation code?', 'escalate' => true]]);
 
         $ticketId = $this->start(User::factory()->create(), 'I paid but nothing unlocked')->json('data.id');
 
         $this->assertSame(SupportTicketStatus::NEEDS_AGENT->value, SupportTicket::find($ticketId)->status);
-        Notification::assertSentTo($admin, AdminSupportTicketEscalatedNotification::class);
-    }
-
-    public function test_asking_for_a_person_notifies_the_admin(): void
-    {
-        $admin = User::factory()->create(['email' => config('admin.email')]);
-        $customer = User::factory()->create();
-        SupportAgent::fake([['reply' => 'Try entering from the challenge page.', 'escalate' => false]]);
-
-        $ticketId = $this->start($customer)->json('data.id');
-
-        $this->actingAs($customer, 'sanctum')
-            ->postJson("/api/support-tickets/{$ticketId}/escalate")
-            ->assertOk()
-            ->assertJsonPath('data.status', SupportTicketStatus::NEEDS_AGENT->value);
-
         Notification::assertSentTo(
             $admin,
             AdminSupportTicketEscalatedNotification::class,
             fn ($notification, array $channels) => $channels === ['mail', 'database', WebPushChannel::class],
         );
+    }
+
+    public function test_the_assistant_hands_over_without_a_reply_when_it_doesnt_know(): void
+    {
+        Log::spy();
+        SupportAgent::fake([['reply' => '', 'escalate' => true]]);
+
+        $ticket = SupportTicket::findOrFail($this->start(User::factory()->create(), 'Can I enter twice from two phones?')->json('data.id'));
+
+        $this->assertSame(SupportTicketStatus::NEEDS_AGENT->value, $ticket->status);
+        $this->assertSame(1, $ticket->messages()->count());
+        Log::shouldNotHaveReceived('warning', [\Mockery::on(fn (string $message) => str_contains($message, 'empty reply')), \Mockery::any()]);
     }
 
     public function test_customer_messages_notify_the_admin_once_a_person_has_the_ticket(): void
@@ -100,9 +96,7 @@ class SupportTicketTest extends TestCase
 
         Notification::assertNotSentTo($admin, AdminSupportTicketMessageNotification::class);
 
-        $this->actingAs($customer, 'sanctum')
-            ->postJson("/api/support-tickets/{$ticketId}/escalate")
-            ->assertOk();
+        app(SupportTicketService::class)->escalate(SupportTicket::findOrFail($ticketId));
 
         $this->actingAs($customer, 'sanctum')
             ->postJson("/api/support-tickets/{$ticketId}/messages", ['message' => 'Hello?'])
@@ -229,9 +223,7 @@ class SupportTicketTest extends TestCase
 
         // Handed over and not answered yet.
         $handedOver = $this->start($customer)->json('data.id');
-        $this->actingAs($customer, 'sanctum')
-            ->postJson("/api/support-tickets/{$handedOver}/escalate")
-            ->assertOk();
+        app(SupportTicketService::class)->escalate(SupportTicket::findOrFail($handedOver));
 
         // Answered by a person, then the customer wrote again.
         $followedUp = SupportTicket::findOrFail($this->start($customer)->json('data.id'));
@@ -266,7 +258,7 @@ class SupportTicketTest extends TestCase
 
         $this->assertSame(SupportTicketService::ASSISTANT_ATTEMPTS, $attempts);
         $this->assertSame(SupportTicketStatus::NEEDS_AGENT->value, $ticket->status);
-        $this->assertSame(SupportTicketService::HANDOFF_MESSAGE, $ticket->latestMessage->body);
+        $this->assertSame(SupportTicketMessage::AUTHOR_USER, $ticket->latestMessage->author);
     }
 
     public function test_a_passing_ai_failure_is_retried_instead_of_handed_over(): void
@@ -322,10 +314,7 @@ class SupportTicketTest extends TestCase
         $user = User::factory()->create();
         $ticketId = $this->start($user)->json('data.id');
 
-        $this->actingAs($user, 'sanctum')
-            ->postJson("/api/support-tickets/{$ticketId}/escalate")
-            ->assertOk()
-            ->assertJsonPath('data.status', SupportTicketStatus::NEEDS_AGENT->value);
+        app(SupportTicketService::class)->escalate(SupportTicket::findOrFail($ticketId));
 
         $this->actingAs($user, 'sanctum')
             ->postJson("/api/support-tickets/{$ticketId}/messages", ['message' => 'Hello?'])
@@ -363,7 +352,8 @@ class SupportTicketTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->postJson("/api/support-tickets/{$ticketId}/messages", ['message' => 'Still stuck'])
             ->assertJsonPath('data.status', SupportTicketStatus::NEEDS_AGENT->value)
-            ->assertJsonPath('data.messages.3.body', SupportTicketService::HANDOFF_MESSAGE);
+            ->assertJsonCount(3, 'data.messages')
+            ->assertJsonPath('data.messages.2.body', 'Still stuck');
     }
 
     public function test_writing_on_a_resolved_ticket_reopens_it_for_the_assistant(): void

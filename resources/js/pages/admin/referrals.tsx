@@ -222,7 +222,7 @@ function LeaderboardEntryRow({
 		payReferrer.mutate(entry.userId, {
 			onSuccess: () =>
 				toast.success(
-					`Payout to ${entry.name}'s Mpesa ${entry.phone} initiated, awaiting confirmation from Kopokopo`
+					`Payout to ${entry.name}'s Mpesa ${entry.phone} queued. You'll be notified if Kopokopo rejects it`
 				),
 			onError: (error) =>
 				toast.error("Couldn't pay this referrer", {
