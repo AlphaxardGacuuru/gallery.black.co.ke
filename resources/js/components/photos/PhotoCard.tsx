@@ -64,17 +64,18 @@ const PAID_BOOSTS: Record<
 	extra_entry: {
 		label: "Extra entry",
 		description:
-			"This is a second entry, bought for a better shot at winning this week. Want one too? Buy an extra entry from the Submit button.",
+			"This is a second entry this week, for a better shot at winning. Want one too? Buy an extra entry from the Submit button.",
 	},
 	extra_photo: {
 		label: "Extra photos",
 		description:
-			"This entry has extra photos, bought to show off more of the shot. You can add more photos to yours from the Submit button.",
+			"This entry has extra photos to show off more of the shot. You can add more photos to yours from the Submit button.",
 	},
 }
 
 /**
- * The amber zap on an entry someone paid for, so paid entries stand out.
+ * The amber zap on an extra entry or a carousel, so they stand out and
+ * nudge others to buy one.
  * It sits inside the photo's link, so tapping it opens the explanation
  * without opening the photo.
  */

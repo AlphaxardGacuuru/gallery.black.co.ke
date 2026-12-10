@@ -142,10 +142,9 @@ class Photo extends Model
     }
 
     /**
-     * What the entrant paid for on this entry, for the Compete page badge:
-     * a second entry, extra photos on it, or nothing. A real person's
-     * extra photos always come from paid slots (see maxImagesFor()); seed
-     * entries are left out since nobody paid for them.
+     * What makes this entry stand out on the Compete page: a second entry,
+     * extra photos (a carousel), or nothing. Seed accounts get the same
+     * badges, so the Compete page shows them from the first day.
      */
     public function paidBoost(): ?string
     {
@@ -153,7 +152,7 @@ class Photo extends Model
             return PhotoSlotPurchase::TYPE_EXTRA_ENTRY;
         }
 
-        return $this->unsplash_id === null && $this->relationLoaded('images') && $this->images->isNotEmpty()
+        return $this->relationLoaded('images') && $this->images->isNotEmpty()
             ? PhotoSlotPurchase::TYPE_EXTRA_PHOTO
             : null;
     }

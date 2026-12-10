@@ -141,6 +141,8 @@ class PostSeedPhotos extends Command
             'path' => static::sizedUrl($cover['urls']['raw'], 2160, 80),
             'thumbnail_path' => static::sizedUrl($cover['urls']['raw'], 1080, 75),
             'caption' => static::caption(...$unsplashPhotos),
+            // Badged like a real person's paid second entry.
+            'is_extra_entry' => $posted > 0,
             'unsplash_id' => $cover['id'],
             'width' => $cover['width'],
             'height' => $cover['height'],

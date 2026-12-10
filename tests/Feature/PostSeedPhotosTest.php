@@ -201,6 +201,15 @@ class PostSeedPhotosTest extends TestCase
                 ->unique()
                 ->count()
         ));
+
+        // Each poster's first entry is their free one, the rest are badged
+        // as extra entries.
+        $this->assertSame(
+            PostSeedPhotos::posterCount(),
+            Photo::query()
+                ->where('is_extra_entry', false)
+                ->count()
+        );
     }
 
     public function test_the_posters_are_always_the_first_seed_users_in_the_list(): void

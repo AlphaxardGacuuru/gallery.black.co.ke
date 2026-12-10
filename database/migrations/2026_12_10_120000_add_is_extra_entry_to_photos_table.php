@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Marks entries submitted with a paid extra entry, so the Compete page
-     * can badge them. Existing ones are every entry after a buyer's first
-     * in the competition they bought it for.
+     * Marks every entry after a person's first in a competition, so the
+     * Compete page can badge them. A real person only gets one by buying
+     * an extra entry; seed accounts post several a week.
      */
     public function up(): void
     {
@@ -20,24 +20,17 @@ return new class extends Migration
                 ->after('caption');
         });
 
-        DB::table('photo_slot_purchases')
-            ->where('type', 'extra_entry')
-            ->where('status', 'paid')
-            ->select('competition_id', 'user_id')
-            ->distinct()
-            ->get()
-            ->each(function (object $purchase) {
-                $extraIds = DB::table('photos')
-                    ->where('competition_id', $purchase->competition_id)
-                    ->where('user_id', $purchase->user_id)
-                    ->orderBy('created_at')
-                    ->pluck('id')
-                    ->slice(1);
-
-                DB::table('photos')
-                    ->whereIn('id', $extraIds)
-                    ->update(['is_extra_entry' => true]);
-            });
+        DB::table('photos')
+            ->orderBy('created_at')
+            ->get(['id', 'competition_id', 'user_id'])
+            ->groupBy(fn (object $photo) => "{$photo->competition_id}:{$photo->user_id}")
+            ->flatMap(fn ($entries) => $entries
+                ->slice(1)
+                ->pluck('id'))
+            ->chunk(500)
+            ->each(fn ($ids) => DB::table('photos')
+                ->whereIn('id', $ids)
+                ->update(['is_extra_entry' => true]));
     }
 
     public function down(): void
