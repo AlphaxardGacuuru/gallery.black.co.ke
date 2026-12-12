@@ -57,19 +57,27 @@ import {
 	useToggleBookmark,
 } from "@/queries/photos"
 
+type PaidBoost = Photo["paidBoosts"][number]
+
 const PAID_BOOSTS: Record<
-	NonNullable<Photo["paidBoost"]>,
-	{ label: string; description: string }
+	PaidBoost,
+	{ label: string; description: string; badgeClassName: string; iconClassName: string }
 > = {
 	extra_entry: {
 		label: "Extra entry",
 		description:
 			"This is a second entry this week, for a better shot at winning. Want one too? Buy an extra entry from the Submit button.",
+		badgeClassName: "bg-amber-400 text-amber-950",
+		iconClassName: "fill-amber-400 text-amber-500",
 	},
 	extra_photo: {
 		label: "Extra photos",
 		description:
 			"This entry has extra photos to show off more of the shot. You can add more photos to yours from the Submit button.",
+		// A richer gradient than the extra entry's amber, as the premium boost.
+		badgeClassName:
+			"bg-gradient-to-r from-violet-600 to-fuchsia-500 text-white ring-1 ring-white/30",
+		iconClassName: "fill-fuchsia-500 text-violet-600",
 	},
 }
 
@@ -79,8 +87,9 @@ const PAID_BOOSTS: Record<
  * It sits inside the photo's link, so tapping it opens the explanation
  * without opening the photo.
  */
-function PaidBoostBadge({ boost }: { boost: NonNullable<Photo["paidBoost"]> }) {
-	const { label, description } = PAID_BOOSTS[boost]
+function PaidBoostBadge({ boost }: { boost: PaidBoost }) {
+	const { label, description, badgeClassName, iconClassName } =
+		PAID_BOOSTS[boost]
 
 	return (
 		<Popover>
@@ -92,7 +101,10 @@ function PaidBoostBadge({ boost }: { boost: NonNullable<Photo["paidBoost"]> }) {
 						event.preventDefault()
 						event.stopPropagation()
 					}}
-					className="absolute right-2 top-2 flex cursor-pointer items-center gap-1 rounded-full bg-amber-400 px-2 py-1 text-xs font-semibold text-amber-950 shadow">
+					className={cn(
+						"flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold shadow",
+						badgeClassName
+					)}>
 					<Zap className="size-3.5 fill-current" />
 					{label}
 				</button>
@@ -102,7 +114,7 @@ function PaidBoostBadge({ boost }: { boost: NonNullable<Photo["paidBoost"]> }) {
 				className="w-64 text-sm"
 				onClick={(event) => event.stopPropagation()}>
 				<p className="flex items-center gap-1.5 font-medium">
-					<Zap className="size-4 fill-amber-400 text-amber-500" />
+					<Zap className={cn("size-4", iconClassName)} />
 					{label}
 				</p>
 				<p className="mt-1 text-muted-foreground">{description}</p>
@@ -306,7 +318,13 @@ export function PhotoCard({
 					</div>
 				)
 			)}
-			{photo.paidBoost && <PaidBoostBadge boost={photo.paidBoost} />}
+			{photo.paidBoosts.length > 0 && (
+				<div className="absolute right-2 top-2 flex flex-col items-end gap-1">
+					{photo.paidBoosts.map((boost) => (
+						<PaidBoostBadge key={boost} boost={boost} />
+					))}
+				</div>
+			)}
 		</>
 	)
 

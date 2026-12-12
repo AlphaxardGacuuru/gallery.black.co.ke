@@ -104,14 +104,14 @@ class PhotoControllerTest extends TestCase
             'caption' => 'First entry',
         ])
             ->assertCreated()
-            ->assertJsonPath('data.paidBoost', null);
+            ->assertJsonPath('data.paidBoosts', []);
 
         $this->actingAs($user)->postJson('/api/photos', [
             'temporaryUploadIds' => [$this->temporaryUpload()->id],
             'caption' => 'Second entry',
         ])
             ->assertCreated()
-            ->assertJsonPath('data.paidBoost', PhotoSlotPurchase::TYPE_EXTRA_ENTRY);
+            ->assertJsonPath('data.paidBoosts', [PhotoSlotPurchase::TYPE_EXTRA_ENTRY]);
 
         $this->assertSame(2, $competition->photos()->where('user_id', $user->id)->count());
         $this->assertSame(1, $competition->photos()->where('is_extra_entry', true)->count());
@@ -198,7 +198,7 @@ class PhotoControllerTest extends TestCase
 
         $response
             ->assertJsonCount(2, 'data.images')
-            ->assertJsonPath('data.paidBoost', PhotoSlotPurchase::TYPE_EXTRA_PHOTO);
+            ->assertJsonPath('data.paidBoosts', [PhotoSlotPurchase::TYPE_EXTRA_PHOTO]);
     }
 
     public function test_a_paid_extra_photo_purchase_does_not_grant_a_second_entry(): void
@@ -324,6 +324,25 @@ class PhotoControllerTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.images.0.width', 1080)
             ->assertJsonCount(2, 'data.images');
+    }
+
+    public function test_an_extra_entry_with_a_carousel_shows_both_badges(): void
+    {
+        $owner = User::factory()->create();
+        $photo = Photo::factory()->create([
+            'competition_id' => PhotoCompetition::factory()->create()->id,
+            'user_id' => $owner->id,
+            'is_extra_entry' => true,
+        ]);
+        PhotoImage::factory()->create(['photo_id' => $photo->id, 'position' => 1]);
+
+        $this->actingAs($owner, 'sanctum')
+            ->getJson("/api/photos/{$photo->id}")
+            ->assertOk()
+            ->assertJsonPath('data.paidBoosts', [
+                PhotoSlotPurchase::TYPE_EXTRA_ENTRY,
+                PhotoSlotPurchase::TYPE_EXTRA_PHOTO,
+            ]);
     }
 
     public function test_owner_can_add_photos_to_an_already_submitted_entry(): void

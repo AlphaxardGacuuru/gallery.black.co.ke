@@ -143,18 +143,20 @@ class Photo extends Model
 
     /**
      * What makes this entry stand out on the Compete page: a second entry,
-     * extra photos (a carousel), or nothing. Seed accounts get the same
-     * badges, so the Compete page shows them from the first day.
+     * extra photos (a carousel), both or neither. Seed accounts get the
+     * same badges, so the Compete page shows them from the first day.
+     *
+     * @return list<string>
      */
-    public function paidBoost(): ?string
+    public function paidBoosts(): array
     {
-        if ($this->is_extra_entry) {
-            return PhotoSlotPurchase::TYPE_EXTRA_ENTRY;
-        }
-
-        return $this->relationLoaded('images') && $this->images->isNotEmpty()
-            ? PhotoSlotPurchase::TYPE_EXTRA_PHOTO
-            : null;
+        return collect([
+            PhotoSlotPurchase::TYPE_EXTRA_ENTRY => $this->is_extra_entry,
+            PhotoSlotPurchase::TYPE_EXTRA_PHOTO => $this->relationLoaded('images') && $this->images->isNotEmpty(),
+        ])
+            ->filter()
+            ->keys()
+            ->all();
     }
 
     /**
