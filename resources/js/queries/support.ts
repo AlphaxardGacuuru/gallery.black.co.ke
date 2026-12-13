@@ -1,5 +1,4 @@
 import {
-	type Query,
 	useMutation,
 	useQuery,
 	useQueryClient,
@@ -34,8 +33,6 @@ export type SupportTicket = {
 	status: SupportTicketStatus
 	createdAt: string
 	lastActivityAt: string
-	/** A reply the customer hasn't opened yet (their own list only). */
-	unread?: boolean
 	/** When the customer last opened the conversation. */
 	userReadAt: string | null
 	/** When someone on the support team last opened the conversation. */
@@ -56,14 +53,16 @@ export function isAwaitingReply(ticket: SupportTicket | undefined): boolean {
 
 // Quick while the assistant is typing, slow while waiting on a person
 // (who also triggers a push notification), off once it's settled.
-function pollInterval(query: Query<SupportTicket>): number | false {
-	const ticket = query.state.data
+function pollInterval(ticket: SupportTicket | null | undefined): number | false {
+	if (!ticket) {
+		return false
+	}
 
 	if (isAwaitingReply(ticket)) {
 		return 2_000
 	}
 
-	if (ticket?.status === "needs_agent" || ticket?.status === "in_progress") {
+	if (ticket.status === "needs_agent" || ticket.status === "in_progress") {
 		return 20_000
 	}
 
@@ -88,31 +87,22 @@ export function useSupportPending() {
 	})
 }
 
-export function useSupportTickets(enabled = true) {
+/** The user's one conversation with its whole history, or null before
+ *  they've written for the first time. */
+export function useSupportConversation() {
 	return useQuery({
-		queryKey: ["support-tickets"],
+		queryKey: ["support-conversation"],
 		queryFn: () =>
-			Axios.get<{ data: SupportTicket[] }>("api/support-tickets").then(
+			Axios.get<{ data: SupportTicket | null }>("api/support-tickets/mine").then(
 				(res) => res.data.data
 			),
-		enabled,
+		refetchInterval: (query) => pollInterval(query.state.data),
 	})
 }
 
-export function useSupportTicket(id: string | null) {
-	return useQuery({
-		queryKey: ["support-tickets", id],
-		queryFn: () =>
-			Axios.get<{ data: SupportTicket }>(`api/support-tickets/${id}`).then(
-				(res) => res.data.data
-			),
-		enabled: Boolean(id),
-		refetchInterval: pollInterval,
-	})
-}
-
-/** Every write returns the whole ticket, so drop it straight in the cache. */
-function useTicketMutation<Variables>(
+/** Every write returns the whole conversation, so drop it straight in the
+ *  cache. */
+function useConversationMutation<Variables>(
 	request: (variables: Variables) => Promise<SupportTicket>
 ) {
 	const queryClient = useQueryClient()
@@ -120,33 +110,22 @@ function useTicketMutation<Variables>(
 	return useMutation({
 		mutationFn: request,
 		onSuccess: (ticket) => {
-			queryClient.setQueryData(["support-tickets", ticket.id], ticket)
-			queryClient.invalidateQueries({
-				queryKey: ["support-tickets"],
-				exact: true,
-			})
+			queryClient.setQueryData(["support-conversation"], ticket)
 		},
 	})
 }
 
-export function useStartSupportTicket() {
-	return useTicketMutation((message: string) =>
+/** Starts the conversation the first time, and adds to it after that. */
+export function useSendSupportMessage() {
+	return useConversationMutation((message: string) =>
 		Axios.post<{ data: SupportTicket }>("api/support-tickets", {
 			message,
 		}).then((res) => res.data.data)
 	)
 }
 
-export function useSendSupportMessage(id: string) {
-	return useTicketMutation((message: string) =>
-		Axios.post<{ data: SupportTicket }>(`api/support-tickets/${id}/messages`, {
-			message,
-		}).then((res) => res.data.data)
-	)
-}
-
 export function useCloseSupportTicket(id: string) {
-	return useTicketMutation<void>(() =>
+	return useConversationMutation<void>(() =>
 		Axios.post<{ data: SupportTicket }>(`api/support-tickets/${id}/close`).then(
 			(res) => res.data.data
 		)

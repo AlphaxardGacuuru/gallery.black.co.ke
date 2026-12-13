@@ -14,6 +14,7 @@ use App\Models\TemporaryUpload;
 use App\Models\User;
 use App\Services\AiUsageService;
 use Illuminate\Http\Request;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -34,15 +35,14 @@ class SupportTicketService extends Service
     }
 
     /**
-     * The signed-in user's own tickets, most recent first.
+     * The user's one support conversation with its whole history, or null
+     * before they've written for the first time.
      */
-    public function index(User $user)
+    public function conversationFor(User $user): ?SupportTicket
     {
-        return SupportTicket::with('latestMessage')
-            ->withExists(['messages as unread' => fn ($query) => $query->unreadByCustomer()])
+        return SupportTicket::with(['user', 'messages'])
             ->where('user_id', $user->id)
-            ->orderBy('created_at', 'DESC')
-            ->paginate(20);
+            ->first();
     }
 
     /**
@@ -79,10 +79,39 @@ class SupportTicketService extends Service
     }
 
     /**
-     * Open a ticket with the customer's first message. The subject comes
-     * from the message unless one was given.
+     * Add the customer's message to their conversation, starting it with
+     * this message the first time they write.
      */
-    public function store(Request $request, User $user): SupportTicket
+    public function send(Request $request, User $user): SupportTicket
+    {
+        $supportTicket = SupportTicket::query()
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (! $supportTicket) {
+            try {
+                return $this->store($request, $user);
+            } catch (UniqueConstraintViolationException) {
+                // A second first message raced this one and started the
+                // conversation, so write into that instead.
+                return $this->send($request, $user);
+            }
+        }
+
+        if ($attachments = $this->moveAttachments($request)) {
+            $supportTicket->update(['attachments' => [...$supportTicket->attachments ?? [], ...$attachments]]);
+        }
+
+        $this->addMessage($supportTicket, SupportTicketMessage::AUTHOR_USER, $request->input('message'), $user);
+
+        return $supportTicket->load(['user', 'messages']);
+    }
+
+    /**
+     * Start the customer's conversation with their first message. The
+     * subject comes from the message unless one was given.
+     */
+    private function store(Request $request, User $user): SupportTicket
     {
         $body = trim($request->input('message'));
 
@@ -94,6 +123,7 @@ class SupportTicketService extends Service
             $supportTicket->priority = $request->input('priority');
             $supportTicket->description = $body;
             $supportTicket->status = SupportTicketStatus::OPEN->value;
+            $supportTicket->opened_at = now();
             $supportTicket->attachments = $this->moveAttachments($request) ?: null;
             $supportTicket->save();
 
@@ -107,14 +137,19 @@ class SupportTicketService extends Service
 
     /**
      * Add a message to the conversation. A customer writing on a finished
-     * ticket reopens it, so the assistant picks it up again.
+     * conversation reopens it for the assistant, with their message as the
+     * subject the admin inbox shows.
      */
     public function addMessage(SupportTicket $supportTicket, string $author, string $body, ?User $user = null): SupportTicketMessage
     {
         $finished = [SupportTicketStatus::RESOLVED->value, SupportTicketStatus::CLOSED->value];
 
         if ($author === SupportTicketMessage::AUTHOR_USER && in_array($supportTicket->status, $finished, true)) {
-            $supportTicket->update(['status' => SupportTicketStatus::OPEN->value]);
+            $supportTicket->update([
+                'status' => SupportTicketStatus::OPEN->value,
+                'subject' => Str::limit(Str::squish($body), 80),
+                'opened_at' => now(),
+            ]);
         }
 
         if ($author === SupportTicketMessage::AUTHOR_AGENT && $supportTicket->status !== SupportTicketStatus::RESOLVED->value) {
@@ -168,8 +203,11 @@ class SupportTicketService extends Service
             return;
         }
 
+        // Counted since the conversation was last reopened, so a long
+        // history doesn't hand every new question to a person.
         $replies = $supportTicket->messages()
             ->where('author', SupportTicketMessage::AUTHOR_ASSISTANT)
+            ->when($supportTicket->opened_at, fn ($query, $openedAt) => $query->where('created_at', '>=', $openedAt))
             ->count();
 
         if (! AiUsage::agentsEnabled() || $replies >= config('services.support_assistant.max_replies')) {
@@ -226,17 +264,6 @@ class SupportTicketService extends Service
         if ($escalate) {
             $this->escalate($supportTicket);
         }
-    }
-
-    public function destroy(SupportTicket $supportTicket): bool
-    {
-        return DB::transaction(function () use ($supportTicket) {
-            foreach ($supportTicket->attachments ?? [] as $attachment) {
-                Storage::disk('public')->delete($attachment);
-            }
-
-            return $supportTicket->delete();
-        });
     }
 
     /**

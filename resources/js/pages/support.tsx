@@ -4,12 +4,10 @@ import { Head } from "@/lib/spa"
 
 /**
  * The help chat as a full page, where "support replied" notifications
- * link to (/support?ticket=<id>). Everywhere else it opens from the Help
- * button in a side panel.
+ * link to. Everywhere else it opens from the Feedback button in a side
+ * panel.
  */
 export default function Support() {
-	const ticketId = new URLSearchParams(window.location.search).get("ticket")
-
 	return (
 		<>
 			<Head title="Help & support" />
@@ -21,10 +19,7 @@ export default function Support() {
 					description="Our assistant answers right away. A person takes over when needed."
 				/>
 				<div className="min-h-0 flex-1 overflow-hidden rounded-2xl border bg-background">
-					<SupportChat
-						key={ticketId ?? "list"}
-						initialTicketId={ticketId}
-					/>
+					<SupportChat />
 				</div>
 			</div>
 		</>

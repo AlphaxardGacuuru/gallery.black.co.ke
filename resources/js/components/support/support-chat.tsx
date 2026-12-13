@@ -1,25 +1,20 @@
-import { ArrowLeft, CheckCircle2, MessageSquarePlus } from "lucide-react"
+import { CheckCircle2 } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import {
 	SupportComposer,
 	SupportMessageBubble,
-	SupportStatusBadge,
 	TypingIndicator,
-	formatSupportTime,
 } from "@/components/support/support-message"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useApp } from "@/contexts/AppContext"
 import toast from "@/lib/toast"
 import {
-	type SupportTicket,
 	isAwaitingReply,
 	useCloseSupportTicket,
 	useSendSupportMessage,
-	useStartSupportTicket,
-	useSupportTicket,
-	useSupportTickets,
+	useSupportConversation,
 } from "@/queries/support"
 
 const SUGGESTIONS = [
@@ -28,8 +23,6 @@ const SUGGESTIONS = [
 	"When will I get my prize?",
 	"How do referrals work?",
 ]
-
-type View = { name: "list" } | { name: "new" } | { name: "thread"; id: string }
 
 function errorMessage(error: unknown): string {
 	const response = (error as { response?: { status?: number; data?: { message?: string } } })
@@ -40,98 +33,6 @@ function errorMessage(error: unknown): string {
 	}
 
 	return response?.data?.message ?? "Couldn't send your message. Try again."
-}
-
-/**
- * The customer's help chat: their past conversations, starting a new one,
- * and a conversation itself. The AI assistant answers, and quietly hands the
- * ticket to the team when a person has to act. Both reply as Black Gallery,
- * so nothing here shows who's answering.
- */
-export function SupportChat({ initialTicketId = null }: { initialTicketId?: string | null }) {
-	const { data: tickets, isLoading } = useSupportTickets()
-	const [view, setView] = useState<View>(
-		initialTicketId ? { name: "thread", id: initialTicketId } : { name: "list" }
-	)
-
-	// First-timers have nothing to list, so go straight to asking.
-	useEffect(() => {
-		if (view.name === "list" && tickets && tickets.length === 0) {
-			setView({ name: "new" })
-		}
-	}, [tickets, view.name])
-
-	if (view.name === "thread") {
-		return (
-			<SupportThread
-				id={view.id}
-				onBack={() => setView({ name: "list" })}
-			/>
-		)
-	}
-
-	if (view.name === "new") {
-		return (
-			<NewConversation
-				onStarted={(ticket) => setView({ name: "thread", id: ticket.id })}
-				onBack={tickets && tickets.length > 0 ? () => setView({ name: "list" }) : undefined}
-			/>
-		)
-	}
-
-	return (
-		<div className="flex h-full flex-col">
-			<div className="space-y-3 p-4">
-				<Button
-					className="w-full"
-					size="lg"
-					onClick={() => setView({ name: "new" })}>
-					<MessageSquarePlus />
-					Start a new conversation
-				</Button>
-			</div>
-			<div className="flex-1 space-y-2 overflow-y-auto px-4 pb-4">
-				{isLoading &&
-					Array.from({ length: 3 }).map((_, index) => (
-						<Skeleton
-							key={index}
-							className="h-16 rounded-xl"
-						/>
-					))}
-				{tickets?.map((ticket) => (
-					<button
-						key={ticket.id}
-						type="button"
-						onClick={() => setView({ name: "thread", id: ticket.id })}
-						className="w-full rounded-xl border p-3 text-left transition-colors hover:bg-muted/60">
-						<div className="flex items-start justify-between gap-2">
-							<p className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
-								{ticket.unread && (
-									<span
-										className="size-2 shrink-0 rounded-full bg-destructive"
-										aria-label="Unread reply"
-									/>
-								)}
-								<span className="line-clamp-1">{ticket.subject}</span>
-							</p>
-							<SupportStatusBadge
-								status={ticket.status}
-								forCustomer
-							/>
-						</div>
-						{ticket.latestMessage && (
-							<p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
-								{ticket.latestMessage.body}
-							</p>
-						)}
-						<p className="mt-1 text-[11px] text-muted-foreground">
-							{ticket.number} · {formatSupportTime(ticket.lastActivityAt)}
-						</p>
-					</button>
-				))}
-			</div>
-		</div>
-	)
 }
 
 function Greeting() {
@@ -148,85 +49,21 @@ function Greeting() {
 	)
 }
 
-function NewConversation({
-	onStarted,
-	onBack,
-}: {
-	onStarted: (ticket: SupportTicket) => void
-	onBack?: () => void
-}) {
-	const start = useStartSupportTicket()
-
-	async function send(message: string) {
-		try {
-			onStarted(await start.mutateAsync(message))
-		} catch (error) {
-			toast.error(errorMessage(error))
-			throw error
-		}
-	}
-
-	return (
-		<div className="flex h-full flex-col">
-			{onBack && (
-				<div className="border-b px-2 py-1.5">
-					<Button
-						variant="ghost"
-						size="sm"
-						onClick={onBack}>
-						<ArrowLeft />
-						Conversations
-					</Button>
-				</div>
-			)}
-			<div className="flex-1 space-y-4 overflow-y-auto p-4">
-				<Greeting />
-				{start.isPending ? (
-					<>
-						<SupportMessageBubble
-							mine
-							message={{
-								id: "pending",
-								author: "user",
-								body: start.variables ?? "",
-								createdAt: new Date().toISOString(),
-							}}
-						/>
-						<TypingIndicator />
-					</>
-				) : (
-					<div className="flex flex-wrap gap-2 pt-2">
-						{SUGGESTIONS.map((suggestion) => (
-							<button
-								key={suggestion}
-								type="button"
-								onClick={() => send(suggestion).catch(() => {})}
-								className="rounded-full border px-3 py-1.5 text-xs transition-colors hover:bg-muted">
-								{suggestion}
-							</button>
-						))}
-					</div>
-				)}
-			</div>
-			<SupportComposer
-				onSend={send}
-				sending={start.isPending}
-				placeholder="Ask a question…"
-				autoFocus
-			/>
-		</div>
-	)
-}
-
-function SupportThread({ id, onBack }: { id: string; onBack: () => void }) {
-	const { data: ticket, isLoading, isError } = useSupportTicket(id)
-	const sendMessage = useSendSupportMessage(id)
-	const close = useCloseSupportTicket(id)
+/**
+ * The customer's help chat: one conversation holding their whole history,
+ * which the admin sees too. The AI assistant answers, and quietly hands it
+ * to the team when a person has to act. Both reply as Black Gallery, so
+ * nothing here shows who's answering.
+ */
+export function SupportChat() {
+	const { data: ticket, isLoading, isError } = useSupportConversation()
+	const sendMessage = useSendSupportMessage()
+	const close = useCloseSupportTicket(ticket?.id ?? "")
 	const bottomRef = useRef<HTMLDivElement>(null)
 	const queryClient = useQueryClient()
 
 	const messages = ticket?.messages ?? []
-	const awaitingReply = isAwaitingReply(ticket) || sendMessage.isPending
+	const awaitingReply = isAwaitingReply(ticket ?? undefined) || sendMessage.isPending
 	const hasReply = messages.some((message) => message.author !== "user")
 	const finished = ticket?.status === "resolved" || ticket?.status === "closed"
 
@@ -235,15 +72,13 @@ function SupportThread({ id, onBack }: { id: string; onBack: () => void }) {
 	}, [messages.length, awaitingReply])
 
 	// Loading the conversation marks it read on the server, so refresh the
-	// Feedback badge and the list's unread dots once each new reply is on
-	// screen.
+	// Feedback badge once each new reply is on screen.
 	useEffect(() => {
 		if (!ticket) {
 			return
 		}
 
 		queryClient.invalidateQueries({ queryKey: ["support-pending"] })
-		queryClient.invalidateQueries({ queryKey: ["support-tickets"], exact: true })
 	}, [ticket?.id, messages.length, queryClient])
 
 	async function send(message: string) {
@@ -257,32 +92,14 @@ function SupportThread({ id, onBack }: { id: string; onBack: () => void }) {
 
 	return (
 		<div className="flex h-full flex-col">
-			<div className="flex items-center gap-2 border-b px-2 py-1.5">
-				<Button
-					variant="ghost"
-					size="sm"
-					onClick={onBack}>
-					<ArrowLeft />
-					Conversations
-				</Button>
-				{ticket && (
-					<div className="ml-auto pr-2">
-						<SupportStatusBadge
-							status={ticket.status}
-							forCustomer
-						/>
-					</div>
-				)}
-			</div>
-
 			<div className="flex-1 space-y-4 overflow-y-auto p-4">
 				{isLoading && <Skeleton className="h-24 rounded-xl" />}
 				{isError && (
 					<p className="text-sm text-muted-foreground">
-						We couldn't load this conversation.
+						We couldn't load your conversation.
 					</p>
 				)}
-				{ticket && <Greeting />}
+				{!isLoading && !isError && <Greeting />}
 				{messages.map((message) => (
 					<SupportMessageBubble
 						key={message.id}
@@ -301,12 +118,21 @@ function SupportThread({ id, onBack }: { id: string; onBack: () => void }) {
 						}}
 					/>
 				)}
-				{awaitingReply && ticket?.status === "open" && <TypingIndicator />}
+				{awaitingReply && (!ticket || ticket.status === "open") && <TypingIndicator />}
 
-				{ticket?.status === "resolved" && (
-					<p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-						This conversation is marked as solved. Send a message to reopen it.
-					</p>
+				{/* First-timers get a few questions to start from. */}
+				{!isLoading && !isError && !ticket && !sendMessage.isPending && (
+					<div className="flex flex-wrap gap-2 pt-2">
+						{SUGGESTIONS.map((suggestion) => (
+							<button
+								key={suggestion}
+								type="button"
+								onClick={() => send(suggestion).catch(() => {})}
+								className="rounded-full border px-3 py-1.5 text-xs transition-colors hover:bg-muted">
+								{suggestion}
+							</button>
+						))}
+					</div>
 				)}
 				<div ref={bottomRef} />
 			</div>
@@ -327,6 +153,8 @@ function SupportThread({ id, onBack }: { id: string; onBack: () => void }) {
 			<SupportComposer
 				onSend={send}
 				sending={sendMessage.isPending}
+				placeholder={ticket ? undefined : "Ask a question…"}
+				autoFocus={!ticket}
 			/>
 		</div>
 	)

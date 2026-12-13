@@ -10,24 +10,36 @@ use App\Http\Services\SupportTicketService;
 use App\Models\SupportTicketMessage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * The signed-in user's own support conversations. The admin side lives in
- * Admin\AdminSupportTicketController.
+ * The signed-in user's one support conversation, which keeps their whole
+ * history. The admin side lives in Admin\AdminSupportTicketController.
  */
 class SupportTicketController extends Controller
 {
     public function __construct(protected SupportTicketService $service) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    /**
+     * The conversation with its history, or null before the user has
+     * written. Viewing it counts as reading it, like show().
+     */
+    public function mine(Request $request): JsonResponse|SupportTicketResource
     {
-        return SupportTicketResource::collection($this->service->index($request->user()));
+        $supportTicket = $this->service->conversationFor($request->user());
+
+        if (! $supportTicket) {
+            return response()->json(['data' => null]);
+        }
+
+        $supportTicket->markReadByCustomer();
+
+        return SupportTicketResource::make($supportTicket);
     }
 
     /**
-     * Start a conversation. The AI assistant replies in the background;
-     * the client polls show() until the reply lands.
+     * Send a message, starting the conversation the first time (a 201).
+     * The AI assistant replies in the background; the client polls mine()
+     * until the reply lands.
      */
     public function store(Request $request): SupportTicketResource
     {
@@ -40,7 +52,7 @@ class SupportTicketController extends Controller
             "temporaryUploadIds.*" => "integer|exists:temporary_uploads,id",
         ]);
 
-        $supportTicket = $this->service->store($request, $request->user());
+        $supportTicket = $this->service->send($request, $request->user());
 
         $supportTicket->markReadByCustomer();
 
@@ -98,15 +110,5 @@ class SupportTicketController extends Controller
         $supportTicket->update(['status' => SupportTicketStatus::RESOLVED->value]);
 
         return SupportTicketResource::make($supportTicket->fresh(['user', 'messages']));
-    }
-
-    public function destroy(Request $request, string $id): JsonResponse
-    {
-        $deleted = $this->service->destroy($this->service->findForUser($request->user(), $id));
-
-        return response()->json([
-            "deleted" => $deleted,
-            "message" => "Support Ticket Deleted Successfully",
-        ]);
     }
 }

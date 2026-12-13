@@ -124,23 +124,16 @@ class SupportTicketTest extends TestCase
             ->assertOk()
             ->assertExactJson(['data' => ['unread' => 1, 'waiting' => null]]);
 
-        $this->actingAs($customer, 'sanctum')
-            ->getJson('/api/support-tickets')
-            ->assertJsonPath('data.0.unread', true);
-
         $this->travel(1)->minute();
 
         $this->actingAs($customer, 'sanctum')
-            ->getJson("/api/support-tickets/{$ticketId}")
-            ->assertOk();
+            ->getJson('/api/support-tickets/mine')
+            ->assertOk()
+            ->assertJsonPath('data.id', $ticketId);
 
         $this->actingAs($customer, 'sanctum')
             ->getJson('/api/support-tickets/pending')
             ->assertJsonPath('data.unread', 0);
-
-        $this->actingAs($customer, 'sanctum')
-            ->getJson('/api/support-tickets')
-            ->assertJsonPath('data.0.unread', false);
     }
 
     public function test_reading_a_ticket_does_not_bump_it_up_the_admin_inbox(): void
@@ -222,7 +215,7 @@ class SupportTicketTest extends TestCase
         ]);
 
         // Handed over and not answered yet.
-        $handedOver = $this->start($customer)->json('data.id');
+        $handedOver = $this->start(User::factory()->create())->json('data.id');
         app(SupportTicketService::class)->escalate(SupportTicket::findOrFail($handedOver));
 
         // Answered by a person, then the customer wrote again.
@@ -234,7 +227,7 @@ class SupportTicketTest extends TestCase
             ->assertOk();
 
         // Answered by a person, customer hasn't written since.
-        $answered = SupportTicket::findOrFail($this->start($customer)->json('data.id'));
+        $answered = SupportTicket::findOrFail($this->start(User::factory()->create())->json('data.id'));
         app(SupportTicketService::class)->addMessage($answered, SupportTicketMessage::AUTHOR_AGENT, 'Done.');
 
         $this->actingAs($admin, 'sanctum')
@@ -374,25 +367,71 @@ class SupportTicketTest extends TestCase
             ->assertJsonPath('data.messages.3.body', 'Welcome back.');
     }
 
-    public function test_users_only_see_their_own_tickets(): void
+    public function test_users_only_see_their_own_conversation(): void
     {
         SupportAgent::fake();
         $owner = User::factory()->create();
         $other = User::factory()->create();
         $ticketId = $this->start($owner)->json('data.id');
 
-        $this->actingAs($other, 'sanctum')->getJson('/api/support-tickets')
+        $this->actingAs($other, 'sanctum')
+            ->getJson('/api/support-tickets/mine')
             ->assertOk()
-            ->assertJsonCount(0, 'data');
-        $this->actingAs($other, 'sanctum')->getJson("/api/support-tickets/{$ticketId}")->assertNotFound();
+            ->assertExactJson(['data' => null]);
+        $this->actingAs($other, 'sanctum')
+            ->getJson("/api/support-tickets/{$ticketId}")
+            ->assertNotFound();
         $this->actingAs($other, 'sanctum')
             ->postJson("/api/support-tickets/{$ticketId}/messages", ['message' => 'hi'])
             ->assertNotFound();
-        $this->actingAs($other, 'sanctum')->deleteJson("/api/support-tickets/{$ticketId}")->assertNotFound();
 
-        $this->actingAs($owner, 'sanctum')->getJson('/api/support-tickets')
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id', $ticketId);
+        $this->actingAs($owner, 'sanctum')
+            ->getJson('/api/support-tickets/mine')
+            ->assertOk()
+            ->assertJsonPath('data.id', $ticketId);
+    }
+
+    public function test_every_message_goes_into_the_one_conversation(): void
+    {
+        SupportAgent::fake([
+            ['reply' => 'Tap Submit.', 'escalate' => false],
+            ['reply' => 'After the challenge ends.', 'escalate' => false],
+        ]);
+        $user = User::factory()->create();
+        $ticketId = $this->start($user)->json('data.id');
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson("/api/support-tickets/{$ticketId}/close")
+            ->assertOk();
+
+        $this->start($user, 'When will I get my prize?')
+            ->assertOk()
+            ->assertJsonPath('data.id', $ticketId)
+            ->assertJsonPath('data.status', SupportTicketStatus::OPEN->value)
+            ->assertJsonPath('data.subject', 'When will I get my prize?')
+            ->assertJsonCount(4, 'data.messages')
+            ->assertJsonPath('data.messages.0.body', 'How do I enter the challenge?')
+            ->assertJsonPath('data.messages.3.body', 'After the challenge ends.');
+
+        $this->assertSame(1, SupportTicket::where('user_id', $user->id)->count());
+    }
+
+    public function test_the_reply_limit_counts_from_when_the_conversation_was_reopened(): void
+    {
+        config(['services.support_assistant.max_replies' => 1]);
+        SupportAgent::fake([
+            ['reply' => 'First answer.', 'escalate' => false],
+            ['reply' => 'Second answer.', 'escalate' => false],
+        ]);
+        $user = User::factory()->create();
+        $ticketId = $this->start($user)->json('data.id');
+
+        $this->travel(1)->minute();
+        $this->actingAs($user, 'sanctum')->postJson("/api/support-tickets/{$ticketId}/close");
+
+        $this->start($user, 'A new question')
+            ->assertJsonPath('data.status', SupportTicketStatus::OPEN->value)
+            ->assertJsonPath('data.messages.3.body', 'Second answer.');
     }
 
     public function test_the_prompt_includes_live_settings_and_the_customers_details(): void

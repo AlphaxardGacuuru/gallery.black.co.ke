@@ -107,9 +107,9 @@ class AiUsageTest extends TestCase
             ->postJson('/api/support-tickets', ['message' => 'How do I enter the challenge?'])
             ->json('data.id');
 
-        $this->actingAs($user, 'sanctum')
-            ->deleteJson("/api/support-tickets/{$ticketId}")
-            ->assertSuccessful();
+        // Conversations go when the customer deletes their account.
+        SupportTicket::findOrFail($ticketId)
+            ->delete();
 
         $this->assertSame(1, AiUsage::query()
             ->count(), 'Deleting a ticket must not erase what it cost.');

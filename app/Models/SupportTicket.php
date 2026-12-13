@@ -20,6 +20,7 @@ class SupportTicket extends Model
         'attachments' => 'array',
         'user_read_at' => 'datetime',
         'agent_read_at' => 'datetime',
+        'opened_at' => 'datetime',
     ];
 
     protected static function booted(): void

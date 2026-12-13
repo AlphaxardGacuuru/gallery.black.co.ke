@@ -32,7 +32,7 @@ class SupportTicketRepliedNotification extends Notification implements ShouldQue
 
 	protected function url(): string
 	{
-		return "/support?ticket={$this->message->support_ticket_id}";
+		return '/support';
 	}
 
 	protected function bodyLine(): string

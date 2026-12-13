@@ -18,9 +18,6 @@ class SupportTicketResource extends JsonResource
      */
     public function toArray($request)
     {
-        $canDelete = Carbon::parse($this->getRawOriginal('created_at'))
-            ->gt(now()->subHour());
-
         return [
             "id" => $this->id,
             "number" => $this->number,
@@ -34,9 +31,6 @@ class SupportTicketResource extends JsonResource
             "description" => $this->description,
             "attachments" => $this->attachments,
             "status" => $this->status,
-            "canDelete" => $canDelete,
-            // Only on the customer's own list (see SupportTicketService::index()).
-            "unread" => $this->whenHas('unread', fn ($unread) => (bool) $unread),
             // Read receipts: messages created at or before these were seen.
             "userReadAt" => $this->user_read_at?->toIso8601String(),
             "agentReadAt" => $this->agent_read_at?->toIso8601String(),
