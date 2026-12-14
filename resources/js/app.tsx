@@ -64,6 +64,8 @@ const PUBLIC = new Set([
 	"auth/socialite-callback",
 	"compete",
 	"discover",
+	"terms",
+	"privacy",
 ])
 
 const pages = import.meta.glob<{

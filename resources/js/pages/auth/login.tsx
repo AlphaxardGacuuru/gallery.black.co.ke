@@ -2,6 +2,7 @@ import { Head } from "@/lib/spa"
 import { useState, useEffect } from "react"
 import { Spinner } from "@/components/ui/spinner"
 import { Button } from "@/components/ui/button"
+import TermsConsent from "@/components/legal/terms-consent"
 import toast from "@/lib/toast"
 
 type Props = {
@@ -18,6 +19,8 @@ export default function Login({
 	const referralCode = window.localStorage.getItem("referralCode")
 
 	const [googleLoading, setGoogleLoading] = useState(false)
+	const [termsAccepted, setTermsAccepted] = useState(false)
+	const [termsError, setTermsError] = useState("")
 
 	useEffect(() => {
 		if (oauthError) {
@@ -45,6 +48,15 @@ export default function Login({
 						onClick={(event) => {
 							if (googleLoading) {
 								event.preventDefault()
+
+								return
+							}
+
+							if (!termsAccepted) {
+								event.preventDefault()
+								setTermsError(
+									"Please accept the Terms of Service and Privacy Policy to continue."
+								)
 
 								return
 							}
@@ -86,6 +98,17 @@ export default function Login({
 						)}
 					</a>
 				</Button>
+
+				{/* Terms Start */}
+				<TermsConsent
+					checked={termsAccepted}
+					onCheckedChange={(checked) => {
+						setTermsAccepted(checked)
+						setTermsError("")
+					}}
+					error={termsError}
+				/>
+				{/* Terms End */}
 			</div>
 
 			{status && (

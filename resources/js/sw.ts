@@ -7,6 +7,7 @@ import {
 	NetworkOnly,
 	StaleWhileRevalidate,
 } from "workbox-strategies"
+import { CacheableResponsePlugin } from "workbox-cacheable-response"
 import { ExpirationPlugin } from "workbox-expiration"
 import { BackgroundSyncPlugin } from "workbox-background-sync"
 
@@ -334,19 +335,34 @@ self.addEventListener("install", (event) => {
 })
 
 // ─── SPA navigation fallback ──────────────────────────────────────────────────
-// All navigate requests that don't match a precached URL fall back to /index.php
-// so TanStack Router handles routing on the client side. Kept for a month so
-// the app shell still opens while offline. After the phone has been idle the
-// first request often stalls instead of failing, which left a blank screen
-// until a reload, so the cached page is used whenever the network hasn't
-// answered within 3 seconds.
+// Every page is the app shell, routed on the client by TanStack Router, so any
+// cached page can stand in for another. After the phone has been idle the first
+// request often stalls instead of failing, so the cached shell is served straight
+// away and refreshed in the background for the next visit. Only a first visit
+// waits on the network. Kept for a month so the app still opens while offline.
+const NAVIGATION_CACHE = "navigation"
+
 registerRoute(
 	({ request }) => request.mode === "navigate",
-	new NetworkFirst({
-		cacheName: "navigation",
-		networkTimeoutSeconds: 3,
+	new StaleWhileRevalidate({
+		cacheName: NAVIGATION_CACHE,
 		plugins: [
+			new CacheableResponsePlugin({ statuses: [200] }),
 			new ExpirationPlugin({ maxEntries: 10, maxAgeSeconds: 30 * 24 * 60 * 60 }),
+			{
+				// A page not visited before (e.g. opened from a notification) uses
+				// the shell saved for any other page.
+				cachedResponseWillBeUsed: async ({ cachedResponse }) => {
+					if (cachedResponse) {
+						return cachedResponse
+					}
+
+					const cache = await caches.open(NAVIGATION_CACHE)
+					const [key] = await cache.keys()
+
+					return (key && (await cache.match(key))) || null
+				},
+			},
 			{ handlerDidError: () => caches.match(OFFLINE_URL) },
 		],
 	})

@@ -31,6 +31,7 @@ import {
 	useAppFeatures,
 	useCurrentCompetition,
 } from "@/queries/photos"
+import LegalLinks from "@/components/legal/legal-links"
 import { ScrollToTopButton } from "@/components/scroll-to-top-button"
 
 const howItWorks = [
@@ -370,6 +371,10 @@ export default function Welcome() {
 					</Link>
 				</div>
 			</section>
+
+			<footer className="relative z-10 px-4 py-8">
+				<LegalLinks />
+			</footer>
 		</div>
 	)
 }

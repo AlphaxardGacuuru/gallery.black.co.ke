@@ -40,6 +40,19 @@ class GoogleSignupReferralTest extends TestCase
         Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
     }
 
+    public function test_a_new_google_signup_records_when_the_terms_were_accepted(): void
+    {
+        $this->mockGoogleUser('google-terms-1', 'terms-signup@example.com');
+
+        $this->get('/login/google/callback');
+
+        $this->assertNotNull(
+            User::query()
+                ->where('email', 'terms-signup@example.com')
+                ->value('terms_accepted_at')
+        );
+    }
+
     public function test_the_redirect_step_stashes_the_ref_query_param_in_a_cookie(): void
     {
         $referrer = User::factory()->create();

@@ -48,20 +48,40 @@
             background-color: oklch(0.145 0 0);
         }
 
-        /* The spinner below shows until the app draws its first page */
+        /* The logo, name and spinner below show until the app draws its first page */
         #app-loading {
             position: fixed;
             inset: 0;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
+            gap: 16px;
             color: oklch(0.556 0 0);
             pointer-events: none;
         }
 
+        #app-loading img {
+            width: 72px;
+            height: 72px;
+            border-radius: 16px;
+        }
+
+        #app-loading p {
+            margin: 0 0 8px;
+            font-family: system-ui, sans-serif;
+            font-size: 20px;
+            font-weight: 600;
+            color: oklch(0.145 0 0);
+        }
+
+        html.dark #app-loading p {
+            color: oklch(0.985 0 0);
+        }
+
         #app-loading svg {
-            width: 24px;
-            height: 24px;
+            width: 72px;
+            height: 72px;
             animation: app-loading-spin 1s linear infinite;
         }
 
@@ -174,11 +194,16 @@
     <div id="app"></div>
 
     {{-- Shown until the app draws its first page (hidden by the style in the
-         head once #app has content), so a slow load shows a spinner instead of
-         an empty screen --}}
+         head once #app has content), so a slow load shows the app's logo, name
+         and a spinner instead of an empty screen --}}
     <div id="app-loading"
          role="status"
          aria-label="Loading">
+        <img src="/android-chrome-192x192.png"
+             alt=""
+             width="72"
+             height="72">
+        <p>{{ config('app.name') }}</p>
         <svg xmlns="http://www.w3.org/2000/svg"
              viewBox="0 0 24 24"
              fill="none"

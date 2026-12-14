@@ -67,6 +67,7 @@ class User extends Authenticatable implements CanResetPassword, MustVerifyEmail
         'is_seed' => 'boolean',
         'last_active_at' => 'datetime',
         'email_undeliverable_at' => 'datetime',
+        'terms_accepted_at' => 'datetime',
         'updated_at' => 'datetime:d M Y',
         'created_at' => 'datetime:d M Y h:i:s',
     ];
