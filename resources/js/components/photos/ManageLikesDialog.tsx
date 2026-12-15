@@ -151,13 +151,16 @@ function ManageLikesBody({ photoId }: { photoId: string }) {
 					</p>
 				) : (
 					<>
-						{users.map((user) => (
+						{users.map((user, index) => (
 							<button
 								key={user.id}
 								type="button"
 								disabled={toggleLike.isPending}
 								onClick={() => toggleLike.mutate(user.id)}
 								className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-muted disabled:cursor-default disabled:opacity-60">
+								<span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+									{index + 1}
+								</span>
 								<VerifiedAvatar verified={user.verified}>
 									<Avatar className="size-8 shrink-0">
 										<AvatarImage
