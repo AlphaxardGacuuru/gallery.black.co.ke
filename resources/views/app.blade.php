@@ -83,6 +83,11 @@
             width: 72px;
             height: 72px;
             animation: app-loading-spin 1s linear infinite;
+            color: #000000;
+        }
+
+        html.dark #app-loading svg {
+            color: #ffffff;
         }
 
         #app:has(> *) ~ #app-loading {
