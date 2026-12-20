@@ -67,6 +67,7 @@ Route::get('photos/features', [PhotoCompetitionController::class, 'features'])
 Route::middleware('auth.optional')->group(function () {
     Route::get('photos/current', [PhotoCompetitionController::class, 'current']);
     Route::get('photos/discover', [PhotoCompetitionController::class, 'discover']);
+    Route::get('photos/weekly-winners', [PhotoCompetitionController::class, 'weeklyWinners']);
 
     // Page views and shares from the browser, guests included.
     Route::post('events', [UserEventController::class, 'store'])

@@ -541,6 +541,49 @@ class PhotoCompetitionTest extends TestCase
             ->assertJsonPath('data.0.id', $endedPhoto->id);
     }
 
+    public function test_weekly_winners_returns_each_ended_weeks_first_place_latest_first(): void
+    {
+        $this->artisan('app:start-photo-competition');
+        $activeCompetition = PhotoCompetition::first();
+        $author = User::factory()->create();
+
+        $competitionEndedWeeksAgo = fn(int $weeks) => PhotoCompetition::create([
+            'starts_at' => now()->subWeeks($weeks),
+            'ends_at' => now()->subWeeks($weeks)->addDays(4),
+            'status' => PhotoCompetition::STATUS_ENDED,
+        ]);
+
+        $placePhoto = function (PhotoCompetition $competition, int $position) use ($author): Photo {
+            $photo = $competition->photos()->create([
+                'user_id' => $author->id,
+                'disk' => 'public',
+                'path' => "photos/{$competition->id}-{$position}.jpg",
+            ]);
+
+            PhotoCompetitionWinner::factory()->create([
+                'competition_id' => $competition->id,
+                'photo_id' => $photo->id,
+                'user_id' => $author->id,
+                'position' => $position,
+            ]);
+
+            return $photo;
+        };
+
+        $olderWinner = $placePhoto($competitionEndedWeeksAgo(2), 1);
+        $latestCompetition = $competitionEndedWeeksAgo(1);
+        $latestWinner = $placePhoto($latestCompetition, 1);
+        $placePhoto($latestCompetition, 2);
+        $placePhoto($activeCompetition, 1);
+
+        $this->getJson('/api/photos/weekly-winners')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $latestWinner->id)
+            ->assertJsonPath('data.1.id', $olderWinner->id)
+            ->assertJsonPath('data.0.isWinner', true);
+    }
+
     public function test_leaderboard_ranks_users_by_first_places_then_second_places(): void
     {
         $viewer = User::factory()->create();

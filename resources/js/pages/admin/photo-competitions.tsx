@@ -3,6 +3,7 @@ import {
 	Loader2,
 	Pencil,
 	ShoppingCart,
+	Send,
 	ThumbsUp,
 	Trophy,
 } from "lucide-react"
@@ -19,7 +20,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DataTable } from "@/components/ui/data-table"
 import {
 	Dialog,
+	DialogClose,
 	DialogContent,
+	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -787,18 +790,12 @@ function PayoutTotals({
 }) {
 	const loadWallet = useLoadKopokopoWallet()
 	const payWinners = usePayCompetitionWinners()
+	const [confirmingPayAll, setConfirmingPayAll] = useState(false)
 	const { payouts, prizes, fees, total } = competition.payoutTotals
 
 	function handlePayAll() {
-		if (
-			!window.confirm(
-				`Send KES ${prizes.toLocaleString()} to ${payouts} winner${payouts === 1 ? "" : "s"}? The Kopokopo wallet needs KES ${total.toLocaleString()} including fees.`
-			)
-		) {
-			return
-		}
-
 		payWinners.mutate(competition.id, {
+			onSettled: () => setConfirmingPayAll(false),
 			onSuccess: (data) => {
 				const skipped = data.data.failed
 					.map((failure) => `${failure.name}: ${failure.message}`)
@@ -867,15 +864,73 @@ function PayoutTotals({
 					)}
 					Load wallet
 				</Button>
-				<Button
-					size="sm"
-					disabled={payouts === 0 || payWinners.isPending}
-					onClick={handlePayAll}>
-					{payWinners.isPending && (
-						<Loader2 className="size-3.5 animate-spin" />
-					)}
-					Pay all unpaid ({payouts})
-				</Button>
+				<Dialog
+					open={confirmingPayAll}
+					onOpenChange={(open) =>
+						!payWinners.isPending && setConfirmingPayAll(open)
+					}>
+					<DialogTrigger asChild>
+						<Button
+							size="sm"
+							disabled={payouts === 0 || payWinners.isPending}>
+							{payWinners.isPending && (
+								<Loader2 className="size-3.5 animate-spin" />
+							)}
+							Pay all unpaid ({payouts})
+						</Button>
+					</DialogTrigger>
+					<DialogContent
+						className="sm:max-w-md"
+						showCloseButton={!payWinners.isPending}>
+						<DialogHeader className="items-center text-center sm:items-start sm:text-left">
+							<div className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+								<Send className="size-5" />
+							</div>
+							<DialogTitle>
+								Pay {payouts} winner{payouts === 1 ? "" : "s"}?
+							</DialogTitle>
+							<DialogDescription>
+								Each winner gets one M-Pesa transfer from the Kopokopo wallet.
+								Make sure the wallet is loaded first, this can't be undone.
+							</DialogDescription>
+						</DialogHeader>
+						<dl className="divide-y rounded-lg border text-sm">
+							<div className="flex items-center justify-between px-4 py-2.5">
+								<dt className="text-muted-foreground">Prize cash</dt>
+								<dd className="tabular-nums">KES {prizes.toLocaleString()}</dd>
+							</div>
+							<div className="flex items-center justify-between px-4 py-2.5">
+								<dt className="text-muted-foreground">
+									Fees ({payouts} × KES {payouts ? fees / payouts : 0})
+								</dt>
+								<dd className="tabular-nums">KES {fees.toLocaleString()}</dd>
+							</div>
+							<div className="flex items-center justify-between bg-muted/50 px-4 py-3">
+								<dt className="font-medium">Wallet needs</dt>
+								<dd className="text-base font-semibold tabular-nums">
+									KES {total.toLocaleString()}
+								</dd>
+							</div>
+						</dl>
+						<DialogFooter>
+							<DialogClose asChild>
+								<Button
+									variant="secondary"
+									disabled={payWinners.isPending}>
+									Cancel
+								</Button>
+							</DialogClose>
+							<Button
+								disabled={payWinners.isPending}
+								onClick={handlePayAll}>
+								{payWinners.isPending && (
+									<Loader2 className="size-3.5 animate-spin" />
+								)}
+								Send KES {prizes.toLocaleString()}
+							</Button>
+						</DialogFooter>
+					</DialogContent>
+				</Dialog>
 			</div>
 		</div>
 	)

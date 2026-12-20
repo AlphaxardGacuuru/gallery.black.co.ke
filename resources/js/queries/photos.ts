@@ -310,6 +310,17 @@ export function useDiscoverPhotos() {
 	})
 }
 
+/** The 1st-place photo of each ended challenge, latest week first. */
+export function useWeeklyWinners() {
+	return useQuery({
+		queryKey: ["photos", "weekly-winners"],
+		queryFn: () =>
+			Axios.get<{ data: Photo[] }>("api/photos/weekly-winners").then(
+				(res) => res.data.data
+			),
+	})
+}
+
 export type LeaderboardEntry = {
 	rank: number
 	userId: string

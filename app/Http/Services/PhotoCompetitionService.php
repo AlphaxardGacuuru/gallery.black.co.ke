@@ -5,8 +5,10 @@ namespace App\Http\Services;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use App\Models\Photo;
 use App\Models\PhotoCompetition;
+use App\Models\PhotoCompetitionWinner;
 use App\Models\PhotoPurchase;
 use App\Models\PhotoSlotPurchase;
 use App\Models\User;
@@ -194,6 +196,33 @@ class PhotoCompetitionService extends Service
 			->paginate(30);
 
 		return $photos;
+	}
+
+	/**
+	 * The 1st-place photo of every ended competition, one per week, latest
+	 * week first. Shown as the strip across the top of Discover.
+	 */
+	public function weeklyWinners(Request $request): Collection
+	{
+		return Photo::query()
+			->whereIn(
+				'id',
+				PhotoCompetitionWinner::query()
+					->select('photo_id')
+					->where('position', 1)
+			)
+			->whereHas('competition', fn($query) => $query->where('status', PhotoCompetition::STATUS_ENDED))
+			->with(['user', 'images', 'competition'])
+			->withLikedByViewer($request->user())
+			->withPurchasedByViewer($request->user())
+			->withBookmarkedByViewer($request->user())
+			->withIsWinner()
+			->orderByDesc(
+				PhotoCompetition::query()
+					->select('ends_at')
+					->whereColumn('id', 'photos.competition_id')
+			)
+			->get();
 	}
 
 	/**

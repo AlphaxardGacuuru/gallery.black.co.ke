@@ -2,6 +2,7 @@ import { Compass } from "lucide-react"
 import { Head } from "@/lib/spa"
 import Heading from "@/components/heading"
 import { PhotoGrid } from "@/components/photos/PhotoGrid"
+import { WeeklyWinners } from "@/components/photos/WeeklyWinners"
 import { useDiscoverPhotos } from "@/queries/photos"
 
 export default function Discover() {
@@ -12,6 +13,8 @@ export default function Discover() {
 			<Head title="Discover" />
 
 			<div className="space-y-6">
+				<WeeklyWinners />
+
 				<Heading
 					variant="small"
 					title="Discover"

@@ -38,6 +38,7 @@ class PhotoResource extends JsonResource
 			'paidBoosts' => $this->paidBoosts(),
 			'isWinner' => (bool) ($this->is_winner ?? false),
 			'position' => $this->position !== null ? (int) $this->position : null,
+			'competitionEndsAt' => $this->whenLoaded('competition', fn() => $this->competition->ends_at),
 			'isSellable' => $this->isSellable(),
 			'isPurchasedByViewer' => (bool) ($this->is_purchased_by_viewer ?? false),
 			'isBookmarkedByViewer' => (bool) ($this->is_bookmarked_by_viewer ?? false),

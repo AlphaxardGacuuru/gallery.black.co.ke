@@ -26,6 +26,8 @@ export type Photo = {
 	paidBoosts: Array<"extra_entry" | "extra_photo">
 	isWinner: boolean
 	position: number | null
+	/** When the photo's challenge ended. Only sent by Discover's endpoints. */
+	competitionEndsAt?: string
 	/** Whether this photo can be sold at all (an ended competition's entry
 	 *  that isn't an Unsplash seed photo). The viewer's own photos are still
 	 *  sellable, the UI just doesn't offer to sell them back to them. */
