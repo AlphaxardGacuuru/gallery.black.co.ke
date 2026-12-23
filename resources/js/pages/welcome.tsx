@@ -17,7 +17,9 @@ import {
 } from "lucide-react"
 import AppLogo from "@/components/app-logo"
 import { BackdropLines } from "@/components/backdrop-lines"
+import { format } from "date-fns"
 import { CompetitionCountdown } from "@/components/photos/CompetitionCountdown"
+import { FramedPhoto } from "@/components/photos/FramedPhoto"
 import { NextCompetitionCountdown } from "@/components/photos/NextCompetitionCountdown"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { GlassCard, GlassInner } from "@/components/ui/glass-card"
@@ -30,6 +32,7 @@ import {
 	type AppFeatures,
 	useAppFeatures,
 	useCurrentCompetition,
+	useWeeklyWinners,
 } from "@/queries/photos"
 import LegalLinks from "@/components/legal/legal-links"
 import { ScrollToTopButton } from "@/components/scroll-to-top-button"
@@ -147,6 +150,7 @@ export default function Welcome() {
 	const competition = data?.competition
 	const prizeTiers = activePrizeTiers(data?.prizeTiers ?? [])
 	const { data: features } = useAppFeatures()
+	const { data: winners } = useWeeklyWinners()
 
 	const primaryCta = auth
 		? { href: "/compete", label: "View this week's challenge" }
@@ -190,20 +194,20 @@ export default function Welcome() {
 			</header>
 
 			<section className="relative z-10 mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8 lg:pb-24 lg:pt-16">
-				<div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-					<div className="space-y-8">
-						<div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/8 px-4 py-2 text-sm text-primary shadow-sm backdrop-blur-sm">
-							<Trophy className="size-4" />
+				<div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+					<div className="min-w-0 space-y-8">
+						<div className="inline-flex max-w-full items-center gap-2 rounded-full border border-primary/20 bg-primary/8 px-3 py-1.5 text-xs text-primary sm:px-4 sm:py-2 sm:text-sm shadow-sm backdrop-blur-sm">
+							<Trophy className="size-4 shrink-0" />
 							<span>A new photo challenge, every single week</span>
 						</div>
 
 						<div className="space-y-5">
-							<h1 className="max-w-4xl text-5xl font-extrabold tracking-tight text-balance sm:text-6xl lg:text-7xl">
+							<h1 className="max-w-4xl text-4xl font-extrabold tracking-tight text-balance min-[400px]:text-5xl sm:text-6xl lg:text-7xl">
 								<span className="bg-linear-to-r from-primary via-foreground to-primary bg-clip-text text-transparent dark:via-white">
 									Snap it. Post it. Get liked. Win it.
 								</span>
 							</h1>
-							<p className="max-w-2xl text-lg leading-8 text-muted-foreground sm:text-xl">
+							<p className="max-w-2xl text-base leading-7 text-muted-foreground sm:text-xl sm:leading-8">
 								Black Gallery runs a photography competition every week, Monday
 								through Friday at 8pm. The most liked photo takes home the cash
 								prize.
@@ -212,11 +216,11 @@ export default function Welcome() {
 
 						{competition && prizeTiers.length > 0 && (
 							<div className="space-y-3">
-								<div className="flex items-baseline gap-3">
+								<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
 									<p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
 										This week&apos;s prize
 									</p>
-									<p className="text-4xl font-extrabold tracking-tight text-primary sm:text-5xl">
+									<p className="text-3xl font-extrabold tracking-tight text-primary sm:text-5xl">
 										KES {prizeTiers[0]}
 									</p>
 								</div>
@@ -240,7 +244,7 @@ export default function Welcome() {
 							</div>
 						)}
 
-						<div className="flex flex-wrap gap-3">
+						<div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
 							<Link
 								href={primaryCta.href}
 								variant="solid"
@@ -259,32 +263,32 @@ export default function Welcome() {
 						</div>
 
 						{competition && (
-							<GlassCard className="inline-block p-4">
+							<GlassCard className="block p-3 sm:inline-block sm:p-4">
 								<p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
 									Time left to enter
 								</p>
 								<CompetitionCountdown
 									endsAt={competition.endsAt}
-									className="text-4xl sm:text-5xl"
+									className="text-2xl min-[400px]:text-3xl sm:text-5xl"
 								/>
 							</GlassCard>
 						)}
 
 						{!competition && data?.nextStartsAt && (
-							<GlassCard className="inline-block p-4">
+							<GlassCard className="block p-3 sm:inline-block sm:p-4">
 								<p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
 									Next challenge starts in
 								</p>
 								<NextCompetitionCountdown
 									startsAt={data.nextStartsAt}
-									className="text-4xl sm:text-5xl"
+									className="text-2xl min-[400px]:text-3xl sm:text-5xl"
 								/>
 							</GlassCard>
 						)}
 					</div>
 
 					<Card className="relative z-10 overflow-hidden">
-						<CardHeader className="pb-3">
+						<CardHeader className="px-4 pb-3 sm:px-6">
 							<div className="flex items-center justify-between gap-3">
 								<div>
 									<p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
@@ -297,11 +301,11 @@ export default function Welcome() {
 								</div>
 							</div>
 						</CardHeader>
-						<CardContent className="space-y-3 pb-6">
+						<CardContent className="space-y-3 px-4 pb-6 sm:px-6">
 							{howItWorks.map(({ icon: Icon, title, description }) => (
 								<GlassInner
 									key={title}
-									className="flex items-start gap-3 p-4">
+									className="flex items-start gap-3 p-3 sm:p-4">
 									<div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
 										<Icon className="size-4" />
 									</div>
@@ -318,6 +322,63 @@ export default function Welcome() {
 				</div>
 			</section>
 
+			{/* Gallery Wall Start */}
+			{winners && winners.length > 0 && (
+				<section className="relative z-10 mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8 lg:pb-28">
+					<div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+						<div className="max-w-2xl space-y-3">
+							<p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
+								On the wall
+							</p>
+							<h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+								Recent winners
+							</h2>
+						</div>
+						<Link
+							href="/discover"
+							variant="outline"
+							className="gap-2 self-start border-border/70 bg-background/70 backdrop-blur-sm sm:self-auto">
+							<Compass className="size-4" />
+							See all past winners
+						</Link>
+					</div>
+
+					<div className="grid grid-cols-2 items-center gap-x-4 gap-y-10 sm:gap-x-8 md:grid-cols-3 md:gap-y-14">
+						{winners.slice(0, 6).map((photo, index) => (
+							<FramedPhoto
+								key={photo.id}
+								src={photo.thumbnailUrl}
+								alt={photo.caption ?? `Winning photo by ${photo.userName}`}
+								aspectRatio={photo.aspectRatio}
+								// A slight, alternating tilt, as if hung by hand.
+								className={cn(
+									"transition-transform duration-300 hover:rotate-0",
+									index % 3 === 0 && "-rotate-1",
+									index % 3 === 2 && "rotate-[0.75deg]"
+								)}
+								caption={
+									<>
+										<span className="block max-w-36 truncate font-medium sm:max-w-48">
+											{photo.userName}
+										</span>
+										{photo.competitionEndsAt && (
+											<span className="block text-[11px] text-muted-foreground">
+												Week ending{" "}
+												{format(
+													new Date(photo.competitionEndsAt),
+													"d MMM yyyy"
+												)}
+											</span>
+										)}
+									</>
+								}
+							/>
+						))}
+					</div>
+				</section>
+			)}
+			{/* Gallery Wall End */}
+
 			<section className="relative z-10 mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8 lg:pb-28">
 				<div className="mb-8 max-w-2xl space-y-3">
 					<p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
@@ -332,7 +393,7 @@ export default function Welcome() {
 					{featureList(features).map(
 						({ icon: Icon, title, description, href }) => {
 							const content = (
-								<GlassCard className="flex h-full items-start gap-4 p-5">
+								<GlassCard className="flex h-full items-start gap-3 p-4 sm:gap-4 sm:p-5">
 									<div className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
 										<Icon className="size-5" />
 									</div>
@@ -361,7 +422,7 @@ export default function Welcome() {
 					)}
 				</div>
 
-				<div className="mt-10 flex flex-wrap gap-3">
+				<div className="mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
 					<Link
 						href={primaryCta.href}
 						variant="solid"
