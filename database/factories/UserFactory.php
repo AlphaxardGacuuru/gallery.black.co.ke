@@ -75,7 +75,7 @@ class UserFactory extends Factory
     public function super()
     {
         return $this->state(fn (array $attributes) => [
-            'name' => 'Super Admin',
+            'name' => 'Black Gallery',
             'email' => 'al@gallery.black.co.ke',
             'email_verified_at' => now(),
             'avatar' => 'avatars/male-avatar.png',
