@@ -33,6 +33,7 @@ import { AppProvider } from "@/contexts/AppContext"
 import { discoverPageRoutes } from "@/router/page-routes"
 import { track } from "@/lib/analytics"
 import NotFound from "@/components/not-found"
+import { MobileInstallGate } from "@/components/mobile-install-gate"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -62,6 +63,9 @@ const GUEST_ONLY = new Set([
 const PUBLIC = new Set([
 	"welcome",
 	"auth/socialite-callback",
+	// The verification email's link ends here, often in a browser that
+	// isn't signed in.
+	"auth/verify-email",
 	"compete",
 	"discover",
 	"terms",
@@ -83,7 +87,9 @@ function RootLayout() {
 		<QueryClientProvider client={queryClient}>
 			<AppProvider>
 				<TooltipProvider delayDuration={0}>
-					<Outlet />
+					<MobileInstallGate>
+						<Outlet />
+					</MobileInstallGate>
 				</TooltipProvider>
 				<Toaster />
 			</AppProvider>

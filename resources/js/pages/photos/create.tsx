@@ -142,15 +142,11 @@ export default function CreatePhoto() {
 						/>
 
 						<div className="flex justify-end gap-2">
-							<Button
-								asChild
+							<Link
+								href={COMPETE_URL}
 								variant="outline">
-								<Link
-									href={COMPETE_URL}
-									variant="unstyled">
-									Cancel
-								</Link>
-							</Button>
+								Cancel
+							</Link>
 							<Button
 								disabled={
 									uploads.ids.length === 0 ||

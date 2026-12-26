@@ -51,7 +51,7 @@ export function EmailUndeliverableAlert() {
 				<Button
 					type="button"
 					size="sm"
-					variant="outline"
+					variant="muted"
 					disabled={processing}
 					onClick={handleResume}>
 					{processing && <Spinner className="size-4" />}

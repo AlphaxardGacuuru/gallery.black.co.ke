@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Inbox, MessageCircleQuestion } from "lucide-react"
+import { Inbox, Sparkles } from "lucide-react"
 import { useState } from "react"
 import { SupportChat } from "@/components/support/support-chat"
 import { Link } from "@/components/ui/link"
@@ -69,7 +69,7 @@ export function SupportLauncher({
 						? `Get help or share feedback, ${badgeCount} pending`
 						: "Get help or share feedback"
 				}>
-				<MessageCircleQuestion className="size-5" />
+				<Sparkles className="size-5" />
 				Feedback
 				{badgeCount > 0 && (
 					<span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] leading-none font-semibold text-white ring-2 ring-background">
@@ -83,7 +83,8 @@ export function SupportLauncher({
 				<SheetHeader className="border-b pr-12">
 					<SheetTitle>Help & feedback</SheetTitle>
 					<SheetDescription>
-						Ask a question or suggest an idea. Our assistant answers right away and a person takes over when needed.
+						Ask a question or suggest an idea. Our assistant answers right away
+						and a person takes over when needed.
 					</SheetDescription>
 				</SheetHeader>
 				{waiting > 0 && (
@@ -93,12 +94,11 @@ export function SupportLauncher({
 						onClick={() => handleOpenChange(false)}
 						className="flex items-center gap-2 border-b bg-muted/60 px-4 py-3 text-sm font-medium hover:bg-muted">
 						<Inbox className="size-4" />
-						{waiting} ticket{waiting === 1 ? "" : "s"} waiting in the Support inbox
+						{waiting} ticket{waiting === 1 ? "" : "s"} waiting in the Support
+						inbox
 					</Link>
 				)}
-				<div className="min-h-0 flex-1">
-					{open && <SupportChat />}
-				</div>
+				<div className="min-h-0 flex-1">{open && <SupportChat />}</div>
 			</SheetContent>
 		</Sheet>
 	)

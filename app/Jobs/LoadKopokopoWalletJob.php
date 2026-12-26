@@ -3,7 +3,6 @@
 namespace App\Jobs;
 
 use App\Http\Services\MPESATransactionService;
-use App\Models\PhotoCompetition;
 use App\Models\User;
 use App\Notifications\AdminPaymentFailedNotification;
 use Illuminate\Bus\Queueable;
@@ -15,9 +14,9 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Sends the M-Pesa prompt that tops up the Kopokopo wallet before a
- * competition's prizes are paid, off the request. Only tried once, so the
- * admin's phone doesn't get a second prompt.
+ * Sends the M-Pesa prompt that tops up the Kopokopo wallet before
+ * competition prizes or referral rewards are paid, off the request. Only
+ * tried once, so the admin's phone doesn't get a second prompt.
  */
 class LoadKopokopoWalletJob implements ShouldQueue
 {
@@ -25,10 +24,14 @@ class LoadKopokopoWalletJob implements ShouldQueue
 
     public int $tries = 1;
 
+    /**
+     * @param  string  $adminPage  The admin page the top-up is for, linked
+     *                             from the failure notification.
+     */
     public function __construct(
         public User $admin,
-        public PhotoCompetition $competition,
         public int $amount,
+        public string $adminPage,
     ) {
         $this->onQueue('payments');
     }
@@ -52,14 +55,14 @@ class LoadKopokopoWalletJob implements ShouldQueue
     private function reject(string $message, mixed $response = null): void
     {
         Log::warning('Loading the Kopokopo wallet failed', [
-            'competition' => $this->competition->id,
+            'for' => $this->adminPage,
             'amount' => $this->amount,
             'response' => $response,
         ]);
 
         $this->admin->notify(new AdminPaymentFailedNotification(
             'The KES ' . number_format($this->amount) . " wallet top-up prompt to " . config('admin.wallet_phone') . " wasn't sent: {$message}",
-            '/admin/photo-competitions',
+            $this->adminPage,
         ));
     }
 }

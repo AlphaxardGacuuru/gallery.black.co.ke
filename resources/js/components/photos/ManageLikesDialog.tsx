@@ -200,7 +200,7 @@ function ManageLikesBody({ photoId }: { photoId: string }) {
 						{hasNextPage && (
 							<div className="flex justify-center pt-2">
 								<Button
-									variant="outline"
+									variant="muted"
 									size="sm"
 									disabled={isFetchingNextPage}
 									onClick={() => fetchNextPage()}>

@@ -557,7 +557,7 @@ class PhotoCompetitionWinnersPayoutTest extends TestCase
         Notification::fake();
         $admin = $this->admin();
 
-        (new LoadKopokopoWalletJob($admin, $this->competitionWithMixedWinners(), 900))
+        (new LoadKopokopoWalletJob($admin, 900, '/admin/photo-competitions'))
             ->failed(new \ErrorException('Undefined array key "accessToken"'));
 
         Notification::assertSentTo(

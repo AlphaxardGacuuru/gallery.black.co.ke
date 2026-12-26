@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import Axios from "@/lib/axios"
+import { isStandalone } from "@/lib/device"
 
 type BeforeInstallPromptEvent = Event & {
 	prompt: () => Promise<void>
@@ -40,16 +41,8 @@ function recordInstalled(): void {
 	})
 }
 
-function computeIsInstalled(): boolean {
-	return (
-		window.matchMedia("(display-mode: standalone)").matches ||
-		("standalone" in navigator &&
-			Boolean((navigator as Navigator & { standalone?: boolean }).standalone))
-	)
-}
-
 if (typeof window !== "undefined") {
-	installed = computeIsInstalled()
+	installed = isStandalone()
 
 	window.addEventListener("beforeinstallprompt", (event) => {
 		event.preventDefault()
@@ -123,4 +116,21 @@ export function usePwaInstall() {
 		install,
 		isInstalled,
 	}
+}
+
+/**
+ * Adding the app to the home screen on an iPhone or iPad never tells the
+ * page, and a guest who installs (MobileInstallGate only stops signed-in
+ * users) has no account to save it on. Record it the first time the
+ * installed app runs signed in instead.
+ */
+export function useRecordInstallOnLaunch(
+	userId: string | number | undefined,
+	pwaInstalledAt: string | undefined
+): void {
+	useEffect(() => {
+		if (userId && !pwaInstalledAt && isStandalone()) {
+			recordInstalled()
+		}
+	}, [userId, pwaInstalledAt])
 }

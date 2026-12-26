@@ -278,7 +278,7 @@ function LeaderboardWinnerRow({
 				<Badge variant="outline">Awaiting confirmation</Badge>
 			) : winner.userPhone ? (
 				<Button
-					variant="outline"
+					variant="muted"
 					size="sm"
 					disabled={payWinner.isPending}
 					onClick={handlePay}>

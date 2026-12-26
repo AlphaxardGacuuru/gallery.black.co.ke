@@ -842,6 +842,14 @@ export type AdminReferralsData = {
 	/** One-off KES bonus for each referred user who posts a photo. */
 	photoBonusAmount: number
 	leaderboard: AdminReferralLeaderboardEntry[]
+	/** What the Kopokopo wallet needs to pay every referrer owed. */
+	payoutTotals: {
+		payouts: number
+		rewards: number
+		/** Kopokopo's per-transfer fee, times payouts. */
+		fees: number
+		total: number
+	}
 }
 
 export function useAdminReferrals() {
@@ -946,6 +954,23 @@ export function usePayReferrer() {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["admin", "referrals"] })
 		},
+	})
+}
+
+/** STK pushes the admin's wallet number for what every referrer is owed. */
+export function useLoadReferralWallet() {
+	return useMutation({
+		// Same status-in-body convention as usePayCompetitionWinner.
+		mutationFn: () =>
+			Axios.post<{ status: unknown; message: string }>(
+				"api/admin/referrals/load-wallet"
+			).then((res) => {
+				if (res.data.status !== true) {
+					throw new Error(res.data.message)
+				}
+
+				return res.data
+			}),
 	})
 }
 

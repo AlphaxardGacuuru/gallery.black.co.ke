@@ -106,24 +106,38 @@ const NOTIFICATION_LABELS: {
 	{ key: "photoLikedNotification", label: "Photo likes" },
 ]
 
+// Push, then the email categories as one "Email (n)" badge so a row with
+// every category on stays one line. Hovering it lists the categories.
 function NotificationsCell({ user }: { user: AdminUser }) {
-	const enabled = [
-		...(user.pushSubscriptionsCount > 0 ? ["Push"] : []),
-		...NOTIFICATION_LABELS.filter(
-			({ key }) => (user.settings?.[key] ?? true) === true
-		).map(({ label }) => label),
+	const emailLabels = NOTIFICATION_LABELS.filter(
+		({ key }) => (user.settings?.[key] ?? true) === true
+	).map(({ label }) => label)
+
+	const badges = [
+		...(user.pushSubscriptionsCount > 0
+			? [{ label: "Push", title: undefined }]
+			: []),
+		...(emailLabels.length > 0
+			? [
+					{
+						label: `Email (${emailLabels.length})`,
+						title: emailLabels.join(", "),
+					},
+				]
+			: []),
 	]
 
-	if (enabled.length === 0) {
+	if (badges.length === 0) {
 		return <span className="text-xs text-muted-foreground">None</span>
 	}
 
 	return (
 		<div className="flex flex-wrap gap-1">
-			{enabled.map((label) => (
+			{badges.map(({ label, title }) => (
 				<Badge
 					key={label}
 					variant="outline"
+					title={title}
 					className="whitespace-nowrap text-xs font-normal">
 					{label}
 				</Badge>
@@ -150,7 +164,7 @@ function KopokopoRecipientCell({
 		return (
 			<div className="flex items-center gap-1.5">
 				<Button
-					variant="outline"
+					variant="muted"
 					size="sm"
 					disabled={requestPhone.isPending}
 					onClick={() =>
@@ -206,7 +220,7 @@ function KopokopoRecipientCell({
 
 	return (
 		<Button
-			variant="outline"
+			variant="muted"
 			size="sm"
 			disabled={addRecipient.isPending}
 			onClick={handleClick}>
@@ -354,7 +368,7 @@ function RelatedAccountsCell({ user }: { user: AdminUser }) {
 			onOpenChange={setOpen}>
 			<DialogTrigger asChild>
 				<Button
-					variant="outline"
+					variant="muted"
 					size="sm">
 					Related
 				</Button>
@@ -769,7 +783,7 @@ function ReferredByCell({ user }: { user: AdminUser }) {
 			onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>
 				<Button
-					variant="outline"
+					variant="muted"
 					size="sm">
 					Set referrer
 				</Button>

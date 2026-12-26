@@ -39,7 +39,9 @@ function TicketList({
 	selectedId: string | null
 	onSelect: (id: string) => void
 }) {
-	const [status, setStatus] = useState<SupportTicketStatus | null>("needs_agent")
+	const [status, setStatus] = useState<SupportTicketStatus | null>(
+		"needs_agent"
+	)
 	const [page, setPage] = useState(1)
 	const { data, isLoading } = useAdminSupportTickets(status, page)
 
@@ -47,7 +49,9 @@ function TicketList({
 		<Card className="flex min-h-0 flex-col gap-0 overflow-hidden p-0">
 			<div className="flex flex-wrap gap-1.5 border-b p-3">
 				{FILTERS.map((filter) => {
-					const count = filter.status ? data?.meta.counts[filter.status] : undefined
+					const count = filter.status
+						? data?.meta.counts[filter.status]
+						: undefined
 
 					return (
 						<button
@@ -137,7 +141,13 @@ function TicketList({
 	)
 }
 
-function TicketConversation({ id, onBack }: { id: string; onBack: () => void }) {
+function TicketConversation({
+	id,
+	onBack,
+}: {
+	id: string
+	onBack: () => void
+}) {
 	const { data: ticket, isLoading } = useAdminSupportTicket(id)
 	const reply = useReplyToSupportTicket(id)
 	const updateStatus = useUpdateSupportTicketStatus(id)
@@ -173,7 +183,9 @@ function TicketConversation({ id, onBack }: { id: string; onBack: () => void }) 
 		updateStatus.mutate(status, {
 			onSuccess: () => toast.success(success),
 			onError: (error) =>
-				toast.error("Couldn't update the ticket", { description: error.message }),
+				toast.error("Couldn't update the ticket", {
+					description: error.message,
+				}),
 		})
 	}
 
@@ -220,7 +232,7 @@ function TicketConversation({ id, onBack }: { id: string; onBack: () => void }) 
 				<SupportStatusBadge status={ticket.status} />
 				{ticket.status !== "open" && !finished && (
 					<Button
-						variant="outline"
+						variant="muted"
 						size="sm"
 						disabled={updateStatus.isPending}
 						onClick={() => setStatus("open", "Handed back to the assistant")}>
@@ -230,7 +242,7 @@ function TicketConversation({ id, onBack }: { id: string; onBack: () => void }) 
 				)}
 				{!finished && (
 					<Button
-						variant="outline"
+						variant="muted"
 						size="sm"
 						disabled={updateStatus.isPending}
 						onClick={() => setStatus("resolved", "Marked as solved")}>
@@ -268,14 +280,18 @@ function TicketConversation({ id, onBack }: { id: string; onBack: () => void }) 
 				actions={
 					<Button
 						type="button"
-						variant="outline"
+						variant="muted"
 						size="icon"
 						className="size-10 shrink-0 rounded-xl"
 						disabled={draftReply.isPending}
 						onClick={requestDraft}
 						title="Draft a reply with AI"
 						aria-label="Draft a reply with AI">
-						{draftReply.isPending ? <Spinner className="size-4" /> : <Sparkles />}
+						{draftReply.isPending ? (
+							<Spinner className="size-4" />
+						) : (
+							<Sparkles />
+						)}
 					</Button>
 				}
 			/>
@@ -284,8 +300,8 @@ function TicketConversation({ id, onBack }: { id: string; onBack: () => void }) 
 }
 
 export default function AdminSupport() {
-	const [selectedId, setSelectedId] = useState<string | null>(
-		() => new URLSearchParams(window.location.search).get("ticket")
+	const [selectedId, setSelectedId] = useState<string | null>(() =>
+		new URLSearchParams(window.location.search).get("ticket")
 	)
 
 	return (
@@ -300,7 +316,11 @@ export default function AdminSupport() {
 				/>
 
 				<div className="grid h-[calc(100dvh-14rem)] min-h-[28rem] grid-cols-1 gap-4 lg:grid-cols-[22rem_1fr]">
-					<div className={cn("min-h-0", selectedId ? "hidden lg:flex lg:flex-col" : "flex flex-col")}>
+					<div
+						className={cn(
+							"min-h-0",
+							selectedId ? "hidden lg:flex lg:flex-col" : "flex flex-col"
+						)}>
 						<TicketList
 							selectedId={selectedId}
 							onSelect={setSelectedId}

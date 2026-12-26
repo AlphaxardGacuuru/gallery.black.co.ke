@@ -39,34 +39,32 @@ export default function Notifications() {
 					<Heading
 						title="Notifications"
 						description={
-							unreadCount > 0
-								? `${unreadCount} unread`
-								: "You're all caught up"
+							unreadCount > 0 ? `${unreadCount} unread` : "You're all caught up"
 						}
 					/>
 					{notifications.length > 0 && (
 						<div className="flex flex-wrap gap-2">
 							{unreadCount > 0 && (
 								<Button
-									variant="outline"
+									variant="muted"
 									onClick={markAllAsRead}
 									className="gap-2">
 									<CheckCheck className="size-4" />
 									Mark all as read
 								</Button>
 							)}
-						<Button
-							variant="outline"
-							onClick={clearAll}
-							disabled={deletingId === "0"}
-							className="gap-2">
-							{deletingId === "0" ? (
-								<Spinner className="size-4" />
-							) : (
-								<Trash2 className="size-4" />
-							)}
-							Clear all
-						</Button>
+							<Button
+								variant="muted"
+								onClick={clearAll}
+								disabled={deletingId === "0"}
+								className="gap-2">
+								{deletingId === "0" ? (
+									<Spinner className="size-4" />
+								) : (
+									<Trash2 className="size-4" />
+								)}
+								Clear all
+							</Button>
 						</div>
 					)}
 				</div>
@@ -215,7 +213,10 @@ function NotificationRow({
 	return (
 		<li
 			ref={rowRef}
-			className={cn("flex items-start gap-2 p-2 sm:p-3", deleting && "opacity-50")}>
+			className={cn(
+				"flex items-start gap-2 p-2 sm:p-3",
+				deleting && "opacity-50"
+			)}>
 			{notification.url ? (
 				<Link
 					variant="unstyled"

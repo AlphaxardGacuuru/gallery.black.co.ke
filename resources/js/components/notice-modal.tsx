@@ -123,7 +123,7 @@ export default function NoticeModal() {
 					{notice.secondaryLabel && (
 						<Button
 							type="button"
-							variant="outline"
+							variant="muted"
 							onClick={() => close("secondary_click")}>
 							{notice.secondaryLabel}
 						</Button>

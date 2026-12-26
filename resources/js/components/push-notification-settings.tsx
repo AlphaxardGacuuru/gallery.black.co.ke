@@ -114,7 +114,7 @@ export default function PushNotificationSettings() {
 					<DialogFooter>
 						<Button
 							type="button"
-							variant="outline"
+							variant="muted"
 							onClick={() => setShowPermissionPrimer(false)}>
 							Not now
 						</Button>

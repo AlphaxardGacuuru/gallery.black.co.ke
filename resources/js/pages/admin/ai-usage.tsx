@@ -46,7 +46,9 @@ function AgentsToggle({ enabled }: { enabled: boolean }) {
 	function handleChange(checked: boolean) {
 		updateAgentsEnabled.mutate(checked, {
 			onSuccess: () =>
-				toast.success(checked ? "AI agents switched on" : "AI agents switched off"),
+				toast.success(
+					checked ? "AI agents switched on" : "AI agents switched off"
+				),
 			onError: () => toast.error("Couldn't update AI agents"),
 		})
 	}
@@ -113,7 +115,7 @@ export default function AdminAiUsage() {
 					/>
 					<div className="flex items-center gap-1">
 						<Button
-							variant="outline"
+							variant="muted"
 							size="icon"
 							aria-label="Previous month"
 							onClick={() => setMonth((current) => shiftMonth(current, -1))}>
@@ -123,7 +125,7 @@ export default function AdminAiUsage() {
 							{monthLabel(month)}
 						</span>
 						<Button
-							variant="outline"
+							variant="muted"
 							size="icon"
 							aria-label="Next month"
 							disabled={isCurrentMonth}

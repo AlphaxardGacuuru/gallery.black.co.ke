@@ -139,7 +139,7 @@ export default function Leaderboard() {
 						{hasNextPage && (
 							<div className="flex justify-center">
 								<Button
-									variant="outline"
+									variant="muted"
 									disabled={isFetchingNextPage}
 									onClick={() => fetchNextPage()}>
 									{isFetchingNextPage ? "Loading…" : "Load more"}

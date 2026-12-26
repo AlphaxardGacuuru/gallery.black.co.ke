@@ -227,17 +227,14 @@ function DownloadList({ photoId }: { photoId: string }) {
 						Photo {index + 1}
 						{downloads.length > 1 ? ` of ${downloads.length}` : ""}
 					</p>
-					<Button
-						asChild
+					<Link
+						href={download.url}
+						download
 						variant="outline"
 						size="sm">
-						<a
-							href={download.url}
-							download>
-							<Download className="size-4" />
-							Download
-						</a>
-					</Button>
+						<Download className="size-4" />
+						Download
+					</Link>
 				</li>
 			))}
 		</ul>

@@ -52,6 +52,7 @@ Route::get('two-factor-challenge', fn() => view('app'))
 Route::post('two-factor-challenge', [TwoFactorChallengeController::class, 'store']);
 
 Route::get('verify-email/{id}/{hash}', [EmailVerificationPromptController::class, '__invoke'])
+    ->middleware('throttle:6,1')
     ->name('verification.notice');
 
 Route::middleware('auth:sanctum')->group(function() {

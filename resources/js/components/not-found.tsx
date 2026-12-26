@@ -2,7 +2,6 @@ import { Link } from "@/components/ui/link"
 import { ArrowLeft, Home } from "lucide-react"
 
 export default function NotFound() {
-
 	return (
 		<div className="relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-6 text-foreground">
 			{/* Background blobs */}
@@ -43,7 +42,7 @@ export default function NotFound() {
 				<div className="flex flex-wrap items-center justify-center gap-3">
 					<Link
 						href="/"
-						variant="solid"
+						variant="outline"
 						size="lg"
 						className="gap-2">
 						<Home className="size-4" />

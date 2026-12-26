@@ -154,7 +154,7 @@ export default function InstallAppOnboardingModal() {
 					<DialogFooter className="sm:justify-center">
 						<Button
 							type="button"
-							variant="outline"
+							variant="muted"
 							disabled={processing}
 							onClick={handleSkip}>
 							Not now

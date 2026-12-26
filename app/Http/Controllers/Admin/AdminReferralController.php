@@ -6,6 +6,7 @@ use App\Events\ReferralAttachedEvent;
 use App\Http\Controllers\Controller;
 use App\Http\Services\KopokopoTransferService;
 use App\Http\Services\ReferralService;
+use App\Jobs\LoadKopokopoWalletJob;
 use App\Models\Referral;
 use App\Models\Setting;
 use App\Models\User;
@@ -24,9 +25,10 @@ class AdminReferralController extends Controller
     }
 
     /**
-     * Totals, the configurable reward threshold/amount, and a leaderboard
-     * of top referrers (each with what they're currently owed), for
-     * deciding who to reward. The full history is paginated separately
+     * Totals, the configurable reward threshold/amount, a leaderboard of
+     * top referrers (each with what they're currently owed), and what the
+     * Kopokopo wallet needs to pay everyone owed, for deciding who to
+     * reward. The full history is paginated separately
      * via recent().
      */
     public function index(): JsonResponse
@@ -61,6 +63,7 @@ class AdminReferralController extends Controller
                 'rewardAmount' => $rewardAmount,
                 'photoBonusAmount' => $photoBonusAmount,
                 'leaderboard' => $leaderboard,
+                'payoutTotals' => Referral::payoutTotals($threshold),
             ],
         ]);
     }
@@ -216,6 +219,31 @@ class AdminReferralController extends Controller
             'status' => $status,
             'message' => $message,
             'data' => $data,
+        ]);
+    }
+
+    /**
+     * STK push the admin's wallet number for exactly what every referrer is
+     * owed plus the transfer fees, so the Kopokopo balance covers paying
+     * them. The amount is worked out here, not sent by the browser.
+     */
+    public function loadWallet(Request $request): JsonResponse
+    {
+        $total = Referral::payoutTotals($this->referralService->settings()['threshold'])['total'];
+
+        if ($total < 1) {
+            return response()->json([
+                'status' => false,
+                'message' => 'There are no outstanding referral rewards to load the wallet for',
+            ]);
+        }
+
+        LoadKopokopoWalletJob::dispatch($request->user(), $total, '/admin/referrals');
+
+        return response()->json([
+            'status' => true,
+            'message' => 'KES ' . number_format($total) . ' requested on ' . config('admin.wallet_phone'),
+            'data' => ['amount' => $total],
         ]);
     }
 }

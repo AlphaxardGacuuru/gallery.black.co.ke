@@ -370,7 +370,7 @@ class AdminPhotoCompetitionController extends Controller
             ]);
         }
 
-        LoadKopokopoWalletJob::dispatch($request->user(), $competition, $total);
+        LoadKopokopoWalletJob::dispatch($request->user(), $total, '/admin/photo-competitions');
 
         return response()->json([
             'status' => true,

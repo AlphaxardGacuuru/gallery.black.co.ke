@@ -3,22 +3,37 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Providers\RouteServiceProvider;
+use App\Models\User;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 
 class EmailVerificationPromptController extends Controller
 {
     /**
-     * Display the email verification prompt.
+     * The link in the verification email. The signed URL and the email hash
+     * prove the address is theirs, so it verifies straight away without
+     * signing in: the link is often opened in a phone's mail app or browser,
+     * away from the installed app's session. Ends on /email/verify, which
+     * shows the result and stays open in a mobile browser.
      */
-    public function __invoke(Request $request): RedirectResponse
+    public function __invoke(Request $request, string $id, string $hash): RedirectResponse
     {
-        return redirect(config("app.url")."/#/verify-email/{$request->id}/{$request->hash}?expires={$request->expires}&signature={$request->signature}");
+        $user = User::query()
+            ->find($id);
 
-        // return $request->user()->hasVerifiedEmail()
-        //             ? redirect()->intended(RouteServiceProvider::HOME)
-        //             : Inertia::render('Auth/VerifyEmail', ['status' => session('status')]);
+        $isValid = $request->hasValidSignature()
+            && $user
+            && hash_equals(sha1($user->getEmailForVerification()), $hash);
+
+        if (! $isValid) {
+            return redirect('/email/verify?status=invalid');
+        }
+
+        if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
+            event(new Verified($user));
+        }
+
+        return redirect('/email/verify?status=verified');
     }
 }

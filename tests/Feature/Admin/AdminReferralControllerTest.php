@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Events\KopokopoTransferInitiated;
 use App\Http\Services\KopokopoTransferService;
+use App\Http\Services\MPESATransactionService;
 use App\Models\Photo;
 use App\Models\Referral;
 use App\Models\Setting;
@@ -629,5 +630,80 @@ class AdminReferralControllerTest extends TestCase
             ->getJson('/api/referrals/mine')
             ->assertOk()
             ->assertJsonPath('meta.earnings', ['paid' => 120, 'pending' => 50, 'owed' => 100]);
+    }
+
+    /**
+     * Two referrers owed a full batch each (KES 100), one with a leftover
+     * referral that isn't owed yet, and one short of a batch.
+     */
+    private function referrersOwedTwoBatches(): void
+    {
+        $this->setThresholdAndReward(threshold: 2, rewardAmount: 100);
+
+        collect([2, 3, 1])->each(function (int $count) {
+            $referrer = User::factory()->create();
+
+            User::factory()
+                ->count($count)
+                ->create()
+                ->each(fn(User $referred) => Referral::create(['referrer_id' => $referrer->id, 'referred_id' => $referred->id]));
+        });
+    }
+
+    public function test_the_referrals_page_shows_what_the_wallet_needs_to_pay_everyone_owed(): void
+    {
+        $this->referrersOwedTwoBatches();
+
+        $this->actingAs(User::factory()->create(['email' => config('admin.email')]), 'sanctum')
+            ->getJson('/api/admin/referrals')
+            ->assertOk()
+            ->assertJsonPath('data.payoutTotals', [
+                'payouts' => 2,
+                'rewards' => 200,
+                'fees' => 2 * KopokopoTransferService::TRANSFER_FEE,
+                'total' => 200 + 2 * KopokopoTransferService::TRANSFER_FEE,
+            ]);
+    }
+
+    public function test_loading_the_wallet_stk_pushes_the_admin_wallet_number_for_what_referrers_are_owed(): void
+    {
+        $this->referrersOwedTwoBatches();
+        $expected = 200 + 2 * KopokopoTransferService::TRANSFER_FEE;
+        $admin = User::factory()->create(['email' => config('admin.email')]);
+
+        $this->partialMock(MPESATransactionService::class, function ($mock) use ($admin, $expected) {
+            $mock->shouldReceive('stkPush')
+                ->once()
+                ->withArgs(fn(User $payer, $amount, $phone) => $payer->is($admin)
+                    && (int) $amount === $expected
+                    && $phone === config('admin.wallet_phone'))
+                ->andReturn(['success', 'Request Sent to Your Phone', ['location' => 'https://x/incoming_payments/abc']]);
+        });
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/admin/referrals/load-wallet', ['amount' => 1])
+            ->assertOk()
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('data.amount', $expected);
+    }
+
+    public function test_loading_the_wallet_does_nothing_when_no_referrer_is_owed(): void
+    {
+        $this->setThresholdAndReward(threshold: 2, rewardAmount: 100);
+        Referral::create(['referrer_id' => User::factory()->create()->id, 'referred_id' => User::factory()->create()->id]);
+
+        $this->partialMock(MPESATransactionService::class, fn($mock) => $mock->shouldNotReceive('stkPush'));
+
+        $this->actingAs(User::factory()->create(['email' => config('admin.email')]), 'sanctum')
+            ->postJson('/api/admin/referrals/load-wallet')
+            ->assertOk()
+            ->assertJsonPath('status', false);
+    }
+
+    public function test_non_admins_cannot_load_the_wallet_for_referrals(): void
+    {
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->postJson('/api/admin/referrals/load-wallet')
+            ->assertForbidden();
     }
 }

@@ -63,7 +63,7 @@ export function AppSidebarHeader({
 			) : (
 				<Link
 					href="/login"
-					variant="solid"
+					variant="outline"
 					size="sm"
 					className="ms-2">
 					Log in

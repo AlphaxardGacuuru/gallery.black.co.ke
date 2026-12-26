@@ -232,7 +232,7 @@ export function BuyExtraPhotoSlotRow({
 			)}
 			<Button
 				type="button"
-				variant="outline"
+				variant="muted"
 				size="sm"
 				disabled={buyExtraPhotoSlot.isPending}
 				onClick={handleBuy}>

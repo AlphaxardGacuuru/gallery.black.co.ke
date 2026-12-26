@@ -180,13 +180,13 @@ export default function Welcome() {
 					{auth ? (
 						<Link
 							href="/compete"
-							variant="solid">
+							variant="outline">
 							Go to challenge
 						</Link>
 					) : (
 						<Link
 							href="/login"
-							variant="solid">
+							variant="outline">
 							Sign in
 						</Link>
 					)}
@@ -247,7 +247,7 @@ export default function Welcome() {
 						<div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
 							<Link
 								href={primaryCta.href}
-								variant="solid"
+								variant="outline"
 								size="lg"
 								className="shadow-lg shadow-primary/20">
 								{primaryCta.label}
@@ -425,7 +425,7 @@ export default function Welcome() {
 				<div className="mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
 					<Link
 						href={primaryCta.href}
-						variant="solid"
+						variant="outline"
 						size="lg"
 						className="shadow-lg shadow-primary/20">
 						{primaryCta.label}

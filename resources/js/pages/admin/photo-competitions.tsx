@@ -11,6 +11,7 @@ import { useState } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
 import { Head } from "@/lib/spa"
 import AdminStatCard from "@/components/admin/AdminStatCard"
+import PayoutTotal from "@/components/admin/PayoutTotal"
 import Heading from "@/components/heading"
 import { errorMessage } from "@/components/photos/upload-errors"
 import { PhoneLink } from "@/components/phone-link"
@@ -151,7 +152,7 @@ function EditActiveCompetitionModal({
 			}}>
 			<DialogTrigger asChild>
 				<Button
-					variant="outline"
+					variant="muted"
 					size="sm"
 					className="gap-1.5">
 					<Pencil className="size-3.5" />
@@ -745,7 +746,7 @@ function WinnerRow({ winner }: { winner: AdminPhotoCompetitionWinner }) {
 				// never looks up a saved KopokopoRecipient, so paying doesn't
 				// need one to exist first.
 				<Button
-					variant="outline"
+					variant="muted"
 					size="sm"
 					disabled={payWinner.isPending}
 					onClick={handlePay}>
@@ -755,30 +756,6 @@ function WinnerRow({ winner }: { winner: AdminPhotoCompetitionWinner }) {
 			) : (
 				<span className="text-xs text-muted-foreground">No phone number</span>
 			)}
-		</div>
-	)
-}
-
-function PayoutTotal({
-	label,
-	amount,
-	emphasis = false,
-}: {
-	label: string
-	amount: number
-	emphasis?: boolean
-}) {
-	return (
-		<div className="min-w-[6.5rem] flex-1 rounded-md bg-muted/50 px-3 py-2">
-			<p className="text-xs text-muted-foreground">{label}</p>
-			<p
-				className={
-					emphasis
-						? "text-base font-semibold tabular-nums"
-						: "text-sm font-medium tabular-nums"
-				}>
-				KES {amount.toLocaleString()}
-			</p>
 		</div>
 	)
 }
@@ -979,7 +956,7 @@ function WinnersDialog({
 		<Dialog>
 			<DialogTrigger asChild>
 				<Button
-					variant="outline"
+					variant="muted"
 					size="sm">
 					{paidCount}/{competition.winners.length} paid
 				</Button>
@@ -1166,7 +1143,7 @@ function PhotographerPayout({ purchase }: { purchase: AdminPhotoPurchase }) {
 	// failed. Retrying sends a fresh transfer.
 	return (
 		<Button
-			variant="outline"
+			variant="muted"
 			size="sm"
 			disabled={payPhotographer.isPending}
 			onClick={() =>

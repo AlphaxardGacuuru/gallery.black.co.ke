@@ -11,6 +11,7 @@ import { useState } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
 import Heading from "@/components/heading"
 import AdminStatCard from "@/components/admin/AdminStatCard"
+import PayoutTotal from "@/components/admin/PayoutTotal"
 import { AvatarPreviewDialog } from "@/components/avatar-preview-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -24,9 +25,11 @@ import toast from "@/lib/toast"
 import {
 	type AdminReferral,
 	type AdminReferralLeaderboardEntry,
+	type AdminReferralsData,
 	type AdminReferralSearch,
 	useAdminReferrals,
 	useAdminRecentReferrals,
+	useLoadReferralWallet,
 	usePayReferrer,
 	useUpdateReferralSettings,
 } from "@/queries/admin"
@@ -249,7 +252,7 @@ function LeaderboardEntryRow({
 			</span>
 			{entry.eligibleAmount > 0 && (
 				<Button
-					variant="outline"
+					variant="muted"
 					size="sm"
 					disabled={payReferrer.isPending}
 					onClick={handlePay}>
@@ -260,6 +263,65 @@ function LeaderboardEntryRow({
 				</Button>
 			)}
 		</li>
+	)
+}
+
+function ReferralPayoutTotals({
+	totals,
+}: {
+	totals: AdminReferralsData["payoutTotals"]
+}) {
+	const loadWallet = useLoadReferralWallet()
+	const { payouts, rewards, fees, total } = totals
+
+	function handleLoadWallet() {
+		loadWallet.mutate(undefined, {
+			onSuccess: (data) =>
+				toast.success(data.message, {
+					description: "Approve the M-Pesa prompt on your phone.",
+				}),
+			onError: (error) =>
+				toast.error("Couldn't load the wallet", {
+					description: error.message,
+				}),
+		})
+	}
+
+	return (
+		<div className="space-y-2 border-b pb-3">
+			<div className="flex flex-wrap gap-2">
+				<PayoutTotal
+					label="Rewards owed"
+					amount={rewards}
+				/>
+				<PayoutTotal
+					label={`Fees (${payouts} × KES ${payouts ? fees / payouts : 0})`}
+					amount={fees}
+				/>
+				<PayoutTotal
+					label="Load to wallet"
+					amount={total}
+					emphasis
+				/>
+			</div>
+			<p className="text-xs text-muted-foreground">
+				{payouts === 0
+					? "Nothing left to pay out."
+					: "Each referrer is paid in one transfer, so each costs one fee. Load the wallet before paying them."}
+			</p>
+			<div className="flex justify-end">
+				<Button
+					size="sm"
+					variant="secondary"
+					disabled={total < 1 || loadWallet.isPending}
+					onClick={handleLoadWallet}>
+					{loadWallet.isPending && (
+						<Loader2 className="size-3.5 animate-spin" />
+					)}
+					Load wallet
+				</Button>
+			</div>
+		</div>
 	)
 }
 
@@ -373,7 +435,8 @@ export default function AdminReferrals() {
 							Top referrers
 						</CardTitle>
 					</CardHeader>
-					<CardContent>
+					<CardContent className="space-y-4">
+						{data && <ReferralPayoutTotals totals={data.payoutTotals} />}
 						<Leaderboard entries={data?.leaderboard ?? []} />
 					</CardContent>
 				</Card>

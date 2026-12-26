@@ -172,6 +172,7 @@ Route::middleware(['auth:sanctum', 'admin'])
         Route::get('referrals', [AdminReferralController::class, 'index'])->name('referrals.index');
         Route::get('referrals/recent', [AdminReferralController::class, 'recent'])->name('referrals.recent');
         Route::put('referrals/settings', [AdminReferralController::class, 'updateSettings'])->name('referrals.settings');
+        Route::post('referrals/load-wallet', [AdminReferralController::class, 'loadWallet'])->name('referrals.load-wallet');
         Route::post('referrals/{user}/pay', [AdminReferralController::class, 'pay'])->name('referrals.pay');
         Route::post('users/{user}/referrer', [AdminReferralController::class, 'attach'])->name('users.referrer');
         Route::post('users/{user}/request-phone', [AdminUserController::class, 'requestPhone'])->name('users.request-phone');

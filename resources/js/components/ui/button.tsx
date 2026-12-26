@@ -9,8 +9,7 @@ const buttonVariants = cva(
 	{
 		variants: {
 			variant: {
-				default:
-					"bg-primary text-secondary shadow-xs hover:bg-primary/90",
+				default: "bg-primary text-secondary shadow-xs hover:bg-primary/90",
 				warning:
 					"bg-yellow-500 text-white shadow-xs hover:bg-yellow-500/90 focus-visible:ring-yellow-500/20 dark:focus-visible:ring-yellow-500/40",
 				success:
@@ -21,6 +20,9 @@ const buttonVariants = cva(
 					"border border-primary text-primary shadow-xs hover:bg-primary hover:text-primary-foreground",
 				secondary:
 					"bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
+				// The filled alternative to the primary button (secondary is white
+				// on white in this theme).
+				muted: "bg-muted text-foreground shadow-xs hover:bg-muted/70",
 				ghost: "hover:bg-accent hover:text-accent-foreground",
 				transparent:
 					"text-card-foreground rounded-xl border border-white/50 bg-transparent shadow-md backdrop-blur-xl backdrop-saturate-150 dark:border-white/16 dark:bg-transparent hover:backdrop-blur-3xl hover:shadow-xs",
@@ -42,24 +44,24 @@ const buttonVariants = cva(
 )
 
 function Button({
-  className,
-  variant,
-  size,
-  asChild = false,
-  ...props
+	className,
+	variant,
+	size,
+	asChild = false,
+	...props
 }: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
-  }) {
-  const Comp = asChild ? Slot : "button"
+	VariantProps<typeof buttonVariants> & {
+		asChild?: boolean
+	}) {
+	const Comp = asChild ? Slot : "button"
 
-  return (
-    <Comp
-      data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
-  )
+	return (
+		<Comp
+			data-slot="button"
+			className={cn(buttonVariants({ variant, size, className }))}
+			{...props}
+		/>
+	)
 }
 
 export { Button, buttonVariants }

@@ -46,7 +46,7 @@ export function useIsPermissionsStepSettled(): boolean {
 	const installStepSettled = useIsInstallStepSettled()
 	const dismissed = useSyncExternalStore(
 		subscribeToDismissal,
-		wasDismissedThisSession,
+		wasDismissedThisSession
 	)
 
 	if (!installStepSettled) {
@@ -179,7 +179,7 @@ export default function PermissionsOnboardingModal() {
 				<DialogFooter className="sm:justify-center">
 					<Button
 						type="button"
-						variant="outline"
+						variant="muted"
 						disabled={processing}
 						onClick={handleSkip}>
 						Not now

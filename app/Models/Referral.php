@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\UserEventName;
+use App\Http\Services\KopokopoTransferService;
 use App\Http\Services\ReferralService;
 use App\Services\EventRecorder;
 use Illuminate\Database\Eloquent\Builder;
@@ -196,6 +197,32 @@ class Referral extends Model
                 properties: ['referrer_id' => $referrerId],
             );
         }
+    }
+
+    /**
+     * What the Kopokopo wallet needs to pay every referrer what they're
+     * currently owed (see eligiblePayout()). Each referrer is paid in one
+     * transfer, so each costs one fee.
+     *
+     * @return array{payouts: int, rewards: int, fees: int, total: int}
+     */
+    public static function payoutTotals(int $threshold): array
+    {
+        $owed = static::query()
+            ->distinct()
+            ->pluck('referrer_id')
+            ->map(fn(string $referrerId) => static::eligiblePayout($referrerId, $threshold)['totalAmount'])
+            ->filter(fn(float $amount) => $amount > 0);
+
+        $rewards = (int) ceil($owed->sum());
+        $fees = $owed->count() * KopokopoTransferService::TRANSFER_FEE;
+
+        return [
+            'payouts' => $owed->count(),
+            'rewards' => $rewards,
+            'fees' => $fees,
+            'total' => $rewards + $fees,
+        ];
     }
 
     /**
