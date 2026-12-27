@@ -1,0 +1,142 @@
+name: Build
+
+# Runs the tests, then builds the front end on GitHub instead of the Forge
+# server, which doesn't have the memory for it, and uploads it to the
+# `builds` release as <commit sha>.tar.gz.
+# The Forge deploy script waits for that file, so a commit whose tests fail is
+# never deployed.
+
+on:
+  push:
+    branches: [main]
+  # Pull requests run the same checks, but don't upload
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.sha }}
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  BUILDS_TO_KEEP: 10
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: testing
+          MYSQL_ROOT_PASSWORD: password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ppassword"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      CACHE_STORE: array
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: testing
+      DB_USERNAME: root
+      DB_PASSWORD: password
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare the environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
+      # Pages need either a Vite build or a "hot" file. The build only happens
+      # once the tests pass, so point pages at a (pretend) dev server.
+      - name: Stand in for the Vite build
+        run: echo "http://localhost:5173" > public/hot
+
+      - name: Test
+        run: vendor/bin/phpunit
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      CACHE_STORE: array
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ":memory:"
+      # Public values: they are all inlined into the browser bundle. Changing one
+      # in Forge has no effect on the front end; change it here.
+      VITE_APP_NAME: Black Gallery
+      VITE_REVERB_APP_KEY: aolkqgjcymwhtm1w26yp
+      VITE_REVERB_HOST: ws.gallery.black.co.ke
+      VITE_REVERB_PORT: "443"
+      VITE_REVERB_SCHEME: https
+      VITE_VAPID_PUBLIC_KEY: BKbFPVL1phd7klsan9hN01ZQRaVJ1JP0XDjQAy0YeE515BZD2DHwjPc8UDSMdRTZpaQ_xEbIiJB-lthu1pWqDXA
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare the environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - run: npm run build
+
+      - name: Package the build
+        run: |
+          files="public/build"
+          if [ -f public/sw.js ]; then files="$files public/sw.js"; fi
+          tar -czf "$GITHUB_SHA.tar.gz" $files
+
+      - name: Upload to the builds release
+        if: github.event_name != 'pull_request'
+        run: |
+          gh release view builds > /dev/null 2>&1 || gh release create builds \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Deploy builds" \
+            --notes "Made by the Build workflow, one file per commit whose tests passed. The Forge deploy waits for them; do not delete this release."
+          gh release upload builds "$GITHUB_SHA.tar.gz" --clobber
+
+      - name: Prune old builds
+        if: github.event_name != 'pull_request'
+        run: |
+          gh release view builds --json assets \
+            --jq ".assets | sort_by(.createdAt) | reverse | .[${BUILDS_TO_KEEP}:] | .[].name" \
+            | xargs -r -n1 gh release delete-asset builds --yes

@@ -5,6 +5,7 @@ namespace Tests\Feature\Settings;
 use App\Models\User;
 use App\Rules\SafaricomPhoneNumber;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -34,8 +35,8 @@ class ProfileUpdateTest extends TestCase
             ]);
 
         $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('profile.edit'));
+            ->assertOk()
+            ->assertJson(['saved' => true]);
 
         $user->refresh();
 
@@ -130,15 +131,15 @@ class ProfileUpdateTest extends TestCase
             ]);
 
         $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('profile.edit'));
+            ->assertOk()
+            ->assertJson(['saved' => true]);
 
         $this->assertNotNull($user->refresh()->email_verified_at);
     }
 
     public function test_user_can_delete_their_account()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['password' => Hash::make('password')]);
 
         $response = $this
             ->actingAs($user)
@@ -150,7 +151,7 @@ class ProfileUpdateTest extends TestCase
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('home'));
 
-        $this->assertGuest();
+        $this->assertGuest('web');
         $this->assertNull($user->fresh());
     }
 

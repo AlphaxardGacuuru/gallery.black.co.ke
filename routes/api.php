@@ -34,6 +34,7 @@ use App\Http\Controllers\PushActionController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\SupportTicketController;
+use App\Http\Controllers\TermsAcceptanceController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserEventController;
 use App\Http\Controllers\UserProfileController;
@@ -99,6 +100,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('support-tickets/{id}', [SupportTicketController::class, 'show'])->name('support-tickets.show');
     Route::post('support-tickets/{id}/messages', [SupportTicketController::class, 'storeMessage'])->middleware('throttle:10,1')->name('support-tickets.messages.store');
     Route::post('support-tickets/{id}/close', [SupportTicketController::class, 'close'])->name('support-tickets.close');
+
+    Route::post('terms/accept', [TermsAcceptanceController::class, 'store'])->name('terms.accept');
 
     Route::post('push-subscriptions', [PushSubscriptionController::class, 'store']);
     Route::delete('push-subscriptions', [PushSubscriptionController::class, 'destroy']);

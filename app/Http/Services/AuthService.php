@@ -87,7 +87,7 @@ class AuthService extends Service
 		$user->google_id = $socialUser->getId();
 		$user->avatar = $avatarUrl;
 		$user->email_verified_at = now();
-		$user->password = Str::random(40);
+		$user->password = Hash::make(Str::random(40));
 		// Continuing with Google is only possible after ticking the terms box.
 		$user->terms_accepted_at = now();
 		$user->save();

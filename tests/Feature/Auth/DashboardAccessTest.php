@@ -12,8 +12,8 @@ use Tests\TestCase;
 
 /**
  * Telescope and Horizon authorize against the web session, through the
- * viewTelescope / viewHorizon gates and the config('admin.dashboard_emails')
- * allowlist. Telescope's routes are disabled under phpunit, so the gates
+ * viewTelescope / viewHorizon gates, which list the emails allowed in.
+ * Telescope's routes are disabled under phpunit, so the gates
  * are exercised directly.
  */
 class DashboardAccessTest extends TestCase
@@ -22,8 +22,7 @@ class DashboardAccessTest extends TestCase
 
     public function test_allowlisted_users_can_view_both_dashboards(): void
     {
-        config(['admin.dashboard_emails' => ['ops@example.com']]);
-        $user = User::factory()->create(['email' => 'ops@example.com']);
+        $user = User::factory()->create(['email' => 'al@gallery.black.co.ke']);
 
         $this->assertTrue(Gate::forUser($user)->allows('viewTelescope'));
         $this->assertTrue(Gate::forUser($user)->allows('viewHorizon'));
@@ -31,7 +30,6 @@ class DashboardAccessTest extends TestCase
 
     public function test_other_users_and_guests_cannot_view_the_dashboards(): void
     {
-        config(['admin.dashboard_emails' => ['ops@example.com']]);
         $user = User::factory()->create(['email' => 'someone@example.com']);
 
         $this->assertFalse(Gate::forUser($user)->allows('viewTelescope'));

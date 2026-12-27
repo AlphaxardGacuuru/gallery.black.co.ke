@@ -184,7 +184,7 @@ class PhotoCompetitionTest extends TestCase
         $response->assertOk()->assertJsonPath('extraSlot.hasPaidExtraSlot', false);
     }
 
-    public function test_authenticated_user_can_like_and_unlike_a_photo(): void
+    public function test_a_like_is_permanent_so_liking_again_changes_nothing(): void
     {
         Storage::fake('public');
 
@@ -210,10 +210,10 @@ class PhotoCompetitionTest extends TestCase
         $this->actingAs($viewer)
             ->postJson("/api/photos/{$photo->id}/like")
             ->assertOk()
-            ->assertJsonPath('data.likesCount', 0)
-            ->assertJsonPath('data.isLikedByViewer', false);
+            ->assertJsonPath('data.likesCount', 1)
+            ->assertJsonPath('data.isLikedByViewer', true);
 
-        $this->assertSame(0, $photo->fresh()->likes_count);
+        $this->assertSame(1, $photo->fresh()->likes_count);
     }
 
     public function test_liking_a_photo_notifies_its_owner(): void
