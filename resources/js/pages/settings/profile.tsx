@@ -1,7 +1,7 @@
 import { Head } from "@/lib/spa"
 import { LoaderCircle } from "lucide-react"
 import { useState } from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useApp } from "@/contexts/AppContext"
 import ProfileController from "@/actions/App/Http/Controllers/Settings/ProfileController"
 import { AvatarUploadField } from "@/components/avatar-upload-field"
@@ -13,12 +13,14 @@ import PushNotificationSettings from "@/components/push-notification-settings"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { EmailUndeliverableAlert } from "@/components/email-undeliverable-alert"
 import { VerifyPhoneAlert } from "@/components/verify-phone-alert"
 import { useInitials } from "@/hooks/use-initials"
 import Axios from "@/lib/axios"
 import toast from "@/lib/toast"
+import { AUTH_QUERY } from "@/middleware/auth"
 import { edit } from "@/routes/profile"
 import { send } from "@/routes/verification"
 
@@ -32,6 +34,15 @@ export default function Profile({
 	const { auth } = useApp()
 	const queryClient = useQueryClient()
 	const getInitials = useInitials()
+	const {
+		data: cachedAuth,
+		isFetchedAfterMount,
+		isError,
+	} = useQuery(AUTH_QUERY)
+	// The form copies its values once, so it waits for this visit's data
+	// rather than starting from the copy saved on the last visit, which may
+	// predate the last save.
+	const profile = isFetchedAfterMount ? cachedAuth : undefined
 	const user = {
 		name: auth?.name ?? "",
 		email: auth?.email ?? "",
@@ -141,101 +152,117 @@ export default function Profile({
 				/>
 				{/* Avatar End */}
 
-				<form
-					onSubmit={handleSubmit}
-					className="space-y-6">
-					<div className="grid gap-2">
-						<Input
-							id="name"
-							label="Full name"
-							className="mt-1 block w-full"
-							defaultValue={user.name}
-							name="name"
-							required
-							autoComplete="name"
-						/>
-
-						<InputError
-							className="mt-2"
-							message={errors.name}
-						/>
+				{!profile && !isError && (
+					<div className="space-y-6">
+						{Array.from({ length: 3 }).map((_, index) => (
+							<Skeleton
+								key={index}
+								className="h-14"
+							/>
+						))}
 					</div>
+				)}
 
-					<div className="grid gap-2">
-						<Input
-							id="email"
-							label="Email address"
-							type="email"
-							className="mt-1 block w-full"
-							defaultValue={user.email}
-							name="email"
-							required
-							autoComplete="username"
-							readOnly
-						/>
+				{profile && (
+					<form
+						key={profile.id}
+						onSubmit={handleSubmit}
+						className="space-y-6">
+						<div className="grid gap-2">
+							<Input
+								id="name"
+								label="Full name"
+								className="mt-1 block w-full"
+								defaultValue={profile.name}
+								name="name"
+								required
+								autoComplete="name"
+							/>
 
-						<InputError
-							className="mt-2"
-							message={errors.email}
-						/>
-					</div>
+							<InputError
+								className="mt-2"
+								message={errors.name}
+							/>
+						</div>
 
-					<div className="grid gap-2">
-						{/* Phone Start */}
-						<Input
-							id="phone"
-							label="M-Pesa phone number"
-							className="mt-1 block w-full"
-							defaultValue={user.phone}
-							name="phone"
-							autoComplete="tel"
-						/>
-						{/* Phone End */}
-						<p className="text-sm text-muted-foreground">
-							Required before you can submit a photo. This is where your prize
-							money is sent, so it must be a Safaricom M-Pesa number.
-							{user.phone &&
-								phoneVerificationFee > 0 &&
-								` If you change it, you'll pay KES ${phoneVerificationFee} from the new number to confirm it. Until then you can't like photos or enter the challenge.`}
-						</p>
+						<div className="grid gap-2">
+							<Input
+								id="email"
+								label="Email address"
+								type="email"
+								className="mt-1 block w-full"
+								defaultValue={profile.email}
+								name="email"
+								required
+								autoComplete="username"
+								readOnly
+							/>
 
-						<InputError
-							className="mt-2"
-							message={errors.phone}
-						/>
-					</div>
+							<InputError
+								className="mt-2"
+								message={errors.email}
+							/>
+						</div>
 
-					{mustVerifyEmail && user.email_verified_at === null && (
-						<div>
-							<p className="-mt-4 text-sm text-muted-foreground">
-								Your email address is unverified.{" "}
-								<button
-									type="button"
-									onClick={handleResendVerification}
-									disabled={resendingVerification}
-									className="inline-flex items-center gap-1.5 text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! disabled:cursor-not-allowed disabled:opacity-50 dark:decoration-neutral-500">
-									{resendingVerification && <Spinner className="size-3.5" />}
-									Click here to resend the verification email.
-								</button>
+						<div className="grid gap-2">
+							{/* Phone Start */}
+							<Input
+								id="phone"
+								label="M-Pesa phone number"
+								className="mt-1 block w-full"
+								defaultValue={profile.phone ?? ""}
+								name="phone"
+								autoComplete="tel"
+							/>
+							{/* Phone End */}
+							<p className="text-sm text-muted-foreground">
+								Required before you can submit a photo. This is where your prize
+								money is sent, so it must be a Safaricom M-Pesa number.
+								{user.phone &&
+									phoneVerificationFee > 0 &&
+									` If you change it, you'll pay KES ${phoneVerificationFee} from the new number to confirm it. Until then you can't like photos or enter the challenge.`}
 							</p>
 
-							{status === "verification-link-sent" && (
-								<div className="mt-2 text-sm font-medium text-green-600">
-									A new verification link has been sent to your email address.
-								</div>
-							)}
+							<InputError
+								className="mt-2"
+								message={errors.phone}
+							/>
 						</div>
-					)}
 
-					<div className="flex items-center justify-end gap-4">
-						<Button
-							disabled={processing}
-							data-test="update-profile-button">
-							Save
-							{processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-						</Button>
-					</div>
-				</form>
+						{mustVerifyEmail && user.email_verified_at === null && (
+							<div>
+								<p className="-mt-4 text-sm text-muted-foreground">
+									Your email address is unverified.{" "}
+									<button
+										type="button"
+										onClick={handleResendVerification}
+										disabled={resendingVerification}
+										className="inline-flex items-center gap-1.5 text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! disabled:cursor-not-allowed disabled:opacity-50 dark:decoration-neutral-500">
+										{resendingVerification && <Spinner className="size-3.5" />}
+										Click here to resend the verification email.
+									</button>
+								</p>
+
+								{status === "verification-link-sent" && (
+									<div className="mt-2 text-sm font-medium text-green-600">
+										A new verification link has been sent to your email address.
+									</div>
+								)}
+							</div>
+						)}
+
+						<div className="flex items-center justify-end gap-4">
+							<Button
+								disabled={processing}
+								data-test="update-profile-button">
+								Save
+								{processing && (
+									<LoaderCircle className="h-4 w-4 animate-spin" />
+								)}
+							</Button>
+						</div>
+					</form>
+				)}
 			</div>
 
 			<div className="space-y-6">
