@@ -20,7 +20,16 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 	return outputArray
 }
 
-function pushIsSupported(): boolean {
+/** Whether the user turned notifications off on this device. */
+export function pushTurnedOffHere(): boolean {
+	try {
+		return localStorage.getItem(DISABLED_KEY) === "1"
+	} catch {
+		return false
+	}
+}
+
+export function pushIsSupported(): boolean {
 	return (
 		"serviceWorker" in navigator &&
 		"PushManager" in window &&
