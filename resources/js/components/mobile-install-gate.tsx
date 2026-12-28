@@ -25,8 +25,8 @@ const OPEN_IN_BROWSER = [
 /**
  * On phones and tablets signed-in users only get the app installed: in a
  * browser tab every page except OPEN_IN_BROWSER is replaced by the install
- * screen. Guests browse and sign in as usual, and desktop browsers are left
- * alone.
+ * screen, which can't be dismissed. Guests browse and sign in as usual, and
+ * desktop browsers are left alone.
  */
 export function MobileInstallGate({ children }: { children: ReactNode }) {
 	const { pathname } = useLocation()

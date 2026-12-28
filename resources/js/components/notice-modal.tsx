@@ -48,8 +48,7 @@ function handledKey(notice: Notice): string {
 
 /**
  * Shows the one notice the server picked for this user (ads, announcements,
- * the referral push), after the install and notifications prompts are out
- * of the way. Notices are managed under Admin > Notices.
+ * the referral push), after the notifications prompt is out of the way. Notices are managed under Admin > Notices.
  */
 export default function NoticeModal() {
 	const { auth } = useApp()

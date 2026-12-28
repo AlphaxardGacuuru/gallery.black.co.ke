@@ -2,7 +2,6 @@ import { useApp } from "@/contexts/AppContext"
 import type { ReactNode } from "react"
 import { BackdropLines } from "@/components/backdrop-lines"
 import { FloatingUserAvatar } from "@/components/floating-user-avatar"
-import InstallAppOnboardingModal from "@/components/install-app-onboarding-modal"
 import NoticeModal from "@/components/notice-modal"
 import PermissionsOnboardingModal from "@/components/permissions-onboarding-modal"
 import { SupportLauncher } from "@/components/support/support-launcher"
@@ -29,7 +28,6 @@ export function AppShell({ children, variant = "sidebar" }: Props) {
 				{shouldRenderFloatingAvatar && <FloatingUserAvatar />}
 				{auth && (
 					<>
-						<InstallAppOnboardingModal />
 						<PermissionsOnboardingModal />
 						<NoticeModal />
 						<SupportLauncher aboveFloatingAvatar={shouldRenderFloatingAvatar} />
@@ -48,7 +46,6 @@ export function AppShell({ children, variant = "sidebar" }: Props) {
 			</SidebarProvider>
 			{auth && (
 				<>
-					<InstallAppOnboardingModal />
 					<PermissionsOnboardingModal />
 					<NoticeModal />
 					<SupportLauncher />

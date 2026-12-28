@@ -1,7 +1,6 @@
 import { Bell } from "lucide-react"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { useIsInstallStepSettled } from "@/components/install-app-onboarding-modal"
 import { Button } from "@/components/ui/button"
 import {
 	Dialog,
@@ -38,20 +37,18 @@ function subscribeToDismissal(callback: () => void): () => void {
 	return () => window.removeEventListener(DISMISSED_EVENT, callback)
 }
 
-// Mirrors useIsInstallStepSettled(). The notice modal waits on this so it
-// never appears ahead of, or stacked on top of, the notifications prompt.
+// The notifications step is settled for this visit once push is enabled,
+// the prompt was dismissed, or there's nothing to ask for (not running as
+// the installed app, or push unsupported). The notice modal waits on this
+// so it never appears ahead of, or stacked on top of, the notifications
+// prompt.
 export function useIsPermissionsStepSettled(): boolean {
 	const { isSupported, permission } = usePushNotifications()
 	const { isInstalled } = usePwaInstall()
-	const installStepSettled = useIsInstallStepSettled()
 	const dismissed = useSyncExternalStore(
 		subscribeToDismissal,
 		wasDismissedThisSession
 	)
-
-	if (!installStepSettled) {
-		return false
-	}
 
 	if (!isInstalled || !isSupported || permission === "granted") {
 		return true
@@ -65,7 +62,6 @@ export default function PermissionsOnboardingModal() {
 	const queryClient = useQueryClient()
 	const { isSupported, permission, subscribe } = usePushNotifications()
 	const { isInstalled } = usePwaInstall()
-	const installStepSettled = useIsInstallStepSettled()
 
 	const [open, setOpen] = useState(false)
 	const [processing, setProcessing] = useState(false)
@@ -88,9 +84,9 @@ export default function PermissionsOnboardingModal() {
 		if (
 			!auth ||
 			wasDismissedThisSession() ||
-			!installStepSettled ||
 			// Only ask once the app is actually installed and running
-			// standalone — never prompt for this in a regular browser tab.
+			// standalone — never prompt for this in a regular browser tab
+			// (on phones MobileInstallGate covers that tab anyway).
 			!isInstalled
 		) {
 			return
@@ -113,14 +109,7 @@ export default function PermissionsOnboardingModal() {
 		}
 
 		setOpen(true)
-	}, [
-		auth,
-		onboardedAt,
-		isSupported,
-		permission,
-		installStepSettled,
-		isInstalled,
-	])
+	}, [auth, onboardedAt, isSupported, permission, isInstalled])
 
 	async function handleEnable() {
 		setProcessing(true)
